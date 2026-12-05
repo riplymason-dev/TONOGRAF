@@ -141,7 +141,7 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
             ) {
                 // во время игры только название, крупно; аппликатура — когда аккорд выбран в последовательности
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(if (picked != null) 0.4f else 1f), contentAlignment = Alignment.Center) {
-                    FitText(shown?.name ?: "—", maxWidth * 0.68f, maxHeight * 0.8f,
+                    FitText(shown?.label ?: "—", maxWidth * 0.68f, maxHeight * 0.8f,
                         if (shown == null) muted else MaterialTheme.colorScheme.onSurface)
                 }
                 if (picked != null) Box(Modifier.weight(0.6f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -179,7 +179,7 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
                                     .background(chordColor(h.chord.root, h.chord.type == ChordType.MIN || h.chord.type == ChordType.MIN7))
                                     .clickable { picked = h.chord }.padding(horizontal = 8.dp),
                                 contentAlignment = Alignment.CenterStart,
-                            ) { Text(h.chord.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                            ) { Text(h.chord.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                         }
                     }
                 }

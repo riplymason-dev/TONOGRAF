@@ -22,7 +22,7 @@ data class LiveUi(
 
 /**
  * Reads the microphone with AudioRecord (44.1 kHz mono float), runs Chroma + ChordTracker
- * on an 8192-sample window every 4410 samples (100 ms) and publishes [LiveUi].
+ * on an 8192-sample window every 2206 samples (50 ms) and publishes [LiveUi].
  * Caller must hold RECORD_AUDIO before [start].
  */
 class LiveListener(private val scope: CoroutineScope) {
@@ -53,7 +53,7 @@ class LiveListener(private val scope: CoroutineScope) {
 
     companion object {
         const val SR = 44100
-        const val HOP = 4410
+        const val HOP = 2206 // 50 мс: быстрее реагирует на смену аккорда
     }
 
     @SuppressLint("MissingPermission")
@@ -70,7 +70,7 @@ class LiveListener(private val scope: CoroutineScope) {
                 _ui.value = _ui.value.copy(listening = false, error = "Не удалось открыть микрофон")
                 rec?.release(); job = null; return@launch
             }
-            val tracker = ChordTracker()
+            val tracker = ChordTracker(hopMs = HOP * 1000 / SR)
             val window = FloatArray(Chroma.FRAME)
             val hop = FloatArray(HOP)
             val t0 = System.currentTimeMillis()

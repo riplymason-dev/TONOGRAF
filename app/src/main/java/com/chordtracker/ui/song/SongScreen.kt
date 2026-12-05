@@ -50,6 +50,8 @@ import com.chordtracker.engine.SectionKind
 import com.chordtracker.ui.AppViewModel
 import com.chordtracker.ui.ViewOptions
 import com.chordtracker.ui.common.Gloss
+import com.chordtracker.ui.common.ChordName
+import com.chordtracker.ui.common.FretboardDiagram
 import com.chordtracker.ui.common.BackPill
 import com.chordtracker.ui.common.GlossyRoundButton
 import com.chordtracker.ui.common.panel
@@ -171,8 +173,9 @@ fun SongScreen(vm: AppViewModel) {
                 var manual by remember { mutableStateOf(false) }
                 LaunchedEffect(dragged) { if (dragged) manual = true else if (manual) { delay(6000); manual = false } }
                 val target = itemOfBar[curBar]
-                LaunchedEffect(target, manual) {
-                    if (manual) return@LaunchedEffect
+                LaunchedEffect(target, manual, playing) {
+                    // следуем за текущим тактом только во время воспроизведения: без него список стоит на месте
+                    if (manual || !playing) return@LaunchedEffect
                     val info = list.layoutInfo
                     val desired = (info.viewportEndOffset - info.viewportStartOffset) * 0.3f
                     val vis = info.visibleItemsInfo.firstOrNull { it.index == target }
@@ -183,15 +186,15 @@ fun SongScreen(vm: AppViewModel) {
                     items(items.size, key = { i -> items[i].let { if (it is Item.Header) "h${it.sec}" else "l${(it as Item.Line).from}" } }) { i ->
                         val it = items[i]; val sec0 = if (it is Item.Header) it.sec else (it as Item.Line).sec
                         val col = song.kinds[sec0].color()
-                        val tint = col.copy(alpha = 0.10f).compositeOver(MaterialTheme.colorScheme.surface)
                         val s = a.sections[sec0]
                         val isFirst = it is Item.Header; val isLast = it is Item.Line && it.to == s.end
                         val shape = RoundedCornerShape(if (isFirst) 18.dp else 0.dp, if (isFirst) 18.dp else 0.dp, if (isLast) 18.dp else 0.dp, if (isLast) 18.dp else 0.dp)
-                        Column(Modifier.fillMaxWidth().padding(bottom = if (isLast) 14.dp else 0.dp).clip(shape).background(tint).padding(horizontal = 10.dp).padding(top = if (isFirst) 10.dp else 0.dp, bottom = if (isLast) 10.dp else 6.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(bottom = if (isLast) 18.dp else 0.dp).padding(top = if (isFirst) 4.dp else 0.dp, bottom = if (isLast) 0.dp else 3.dp)) {
                             if (it is Item.Header) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 2.dp)) {
-                                    Text(labels[sec0], color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.clip(CircleShape).background(col).clickable { kindFor = sec0 }.padding(horizontal = 12.dp, vertical = 5.dp))
+                                    // простой заголовок части: без ярких плашек, внимание на тактах
+                                    Text(labels[sec0], color = MaterialTheme.colorScheme.onBackground, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.clickable { kindFor = sec0 }.padding(vertical = 4.dp))
                                     val n = s.end - s.start
                                     Text("$n ${plural(n, "такт", "такта", "тактов")}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(start = 8.dp).weight(1f))
@@ -220,7 +223,7 @@ fun SongScreen(vm: AppViewModel) {
                     }
                 }
                 val targetVisible by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.any { it.index == itemOfBar[curBar] } } }
-                if (manual && !targetVisible) {
+                if (playing && manual && !targetVisible) {
                     Button(onClick = { manual = false }, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF1A1208))) {
                         Text("К текущему такту")
@@ -234,7 +237,7 @@ fun SongScreen(vm: AppViewModel) {
                             Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).clickable { vm.nextVariant(c.name) }.padding(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(c.name, fontWeight = FontWeight.Bold)
+                            Text(c.label, fontWeight = FontWeight.Bold)
                             shape(c)?.let { ChordDiagram(it, Modifier.width(80.dp)) }
                         }
                     }
@@ -244,25 +247,18 @@ fun SongScreen(vm: AppViewModel) {
                 }
             }
         }
-        // текущий аккорд крупно: схема и название; нажатие на такт переводит сюда. Высота фиксирована.
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).height(190.dp)
-                .panel(RoundedCornerShape(22.dp)).padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // окно аккорда: крупное название, под ним гриф. Во время игры следует за песней,
+        // на паузе показывает аккорд такта, на который нажали. Высота фиксирована.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).height(210.dp)
+                .panel(RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val fr = cur?.let { shape(it) }
-            Box(Modifier.fillMaxHeight().aspectRatio(122f / 150f).clickable(enabled = fr != null) { cur?.let { vm.nextVariant(it.name) } },
+            ChordName(cur, 44.sp, MaterialTheme.colorScheme.onSurface)
+            Box(Modifier.weight(1f).fillMaxWidth().clickable(enabled = fr != null) { cur?.let { vm.nextVariant(it.name) } },
                 contentAlignment = Alignment.Center) {
-                if (fr != null) ChordDiagram(fr, Modifier.fillMaxHeight())
-            }
-            Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                Text(cur?.name ?: "—", fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
-                    color = MaterialTheme.colorScheme.onSurface)
-                Text("${labels[sec]} · такт ${curBar + 1}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Spacer(Modifier.height(14.dp))
-                Text("дальше", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(next?.name ?: "—", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                    color = MaterialTheme.colorScheme.onSurface)
+                if (fr != null) FretboardDiagram(fr, Modifier.fillMaxHeight())
             }
         }
         PlayerBar(song, posState, playing, opts, vm, secOf, curBar) {}
@@ -301,7 +297,7 @@ private fun BarCell(cells: List<Cell>, current: Boolean, progress: () -> Float, 
                 val bg = c.chord?.let { com.chordtracker.ui.theme.chordColor(it.root, it.type == ChordType.MIN || it.type == ChordType.MIN7) } ?: empty
                 Box(Modifier.weight(c.beats.toFloat()).fillMaxHeight().background(bg).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
                     if (c.showName && c.chord != null)
-                        Text(c.chord.name, fontSize = if (cells.size > 2) 14.sp else 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        Text(c.chord.label, fontSize = if (cells.size > 2) 14.sp else 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }

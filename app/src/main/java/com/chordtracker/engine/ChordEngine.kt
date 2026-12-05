@@ -16,6 +16,8 @@ enum class ChordType(val suffix: String, val ru: String, val intervals: IntArray
 
 data class Chord(val root: Int, val type: ChordType) {
     val name: String get() = ChordEngine.NOTES[root] + type.suffix
+    /** Для показа: с музыкальными знаками, B♭m, F♯7. */
+    val label: String get() = ChordEngine.NOTES[root].replace("#", "♯").replace(Regex("(?<=^[A-G])b"), "♭") + type.suffix
     val pitchClasses: Set<Int> get() = type.intervals.map { (root + it) % 12 }.toSet()
     fun transpose(semitones: Int) = Chord(Math.floorMod(root + semitones, 12), type)
 }
@@ -73,9 +75,15 @@ class TrackState(
  * Словарь по умолчанию — мажор, минор, септаккорд (редкие типы чаще всего и путаются).
  * Кадр подавать каждые ~100 мс.
  */
-class ChordTracker(private val gate: Double = 0.004, private val types: Set<ChordType>? = ChordEngine.SIMPLE) {
+class ChordTracker(private val gate: Double = 0.004, private val types: Set<ChordType>? = ChordEngine.SIMPLE, hopMs: Int = 100) {
+    // пороги во времени, а не в кадрах: работает при любом шаге
+    private val need = maxOf(2, (110 + hopMs - 1) / hopMs)        // ~110 мс устойчивости
+    private val needOnset = maxOf(1, (50 + hopMs - 1) / hopMs)    // ~50 мс сразу после удара по струнам
+    private val onsetHold = maxOf(2, 300 / hopMs)
+    private val aSlow = 1 - Math.pow(1 - 0.6, hopMs / 50.0)
     private val ema = DoubleArray(12)
     private var level = 0.0
+    private var floor = -1.0
     private var bass = -1
     private var cand: Chord? = null
     private var count = 0
@@ -83,31 +91,36 @@ class ChordTracker(private val gate: Double = 0.004, private val types: Set<Chor
     var current: Chord? = null
         private set
 
-    fun reset() { ema.fill(0.0); level = 0.0; bass = -1; cand = null; count = 0; current = null; onsetRecent = 0 }
+    fun reset() { ema.fill(0.0); level = 0.0; floor = -1.0; bass = -1; cand = null; count = 0; current = null; onsetRecent = 0 }
 
     fun push(f: Frame): TrackState {
-        val onset = f.rms > level * 1.8 + gate
+        // порог тишины подстраивается под шум комнаты и чувствительность микрофона
+        floor = if (floor < 0) f.rms else if (f.rms < floor) floor * 0.7 + f.rms * 0.3 else floor * 0.995 + f.rms * 0.005
+        val g = minOf(gate, maxOf(0.0006, floor * 2.5))
+        val onset = f.rms > level * 1.6 + g
         level = level * 0.8 + f.rms * 0.2
-        if (onset) onsetRecent = 3 else if (onsetRecent > 0) onsetRecent--
-        if (f.rms < gate) {
+        if (onset) onsetRecent = onsetHold else if (onsetRecent > 0) onsetRecent--
+        if (f.rms < g) {
             cand = null; count = 0
             return TrackState(TrackStateKind.SILENCE, current, emptyList(), 0.0, ema.copyOf(), false)
         }
-        val a = if (onset) 0.85 else 0.35
+        val a = if (onset) 0.85 else aSlow
         for (i in 0 until 12) ema[i] = ema[i] * (1 - a) + f.chroma[i] * a
         if (f.bass >= 0) bass = f.bass
         val ranked = ChordEngine.rank(ema, bass, types)
         val (best, score) = ranked[0]
         val margin = score - (ranked.getOrNull(1)?.second ?: 0.0)
-        if (score < ChordEngine.CONFIDENT || margin < 0.015) {
+        if (score < CONF || margin < 0.012) {
             return TrackState(TrackStateKind.UNSURE, current, ranked, score, ema.copyOf(), false)
         }
         val before = current
         if (best == current) { cand = null; count = 0 }
-        else if (best == cand) {
-            count++
-            if (count >= 3 || (count >= 2 && onsetRecent > 0 && margin > 0.05)) { current = best; cand = null; count = 0 }
-        } else { cand = best; count = 1 }
+        else {
+            if (best == cand) count++ else { cand = best; count = 1 }
+            if (count >= need || (count >= needOnset && onsetRecent > 0 && margin > 0.04)) { current = best; cand = null; count = 0 }
+        }
         return TrackState(TrackStateKind.OK, current, ranked, score, ema.copyOf(), current != before)
     }
+
+    companion object { var CONF = 0.68 }
 }

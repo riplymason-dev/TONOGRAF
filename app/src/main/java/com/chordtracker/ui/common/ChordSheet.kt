@@ -20,7 +20,7 @@ fun ChordSheet(chord: Chord, onDismiss: () -> Unit) {
     var i by remember(chord) { mutableIntStateOf(0) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(chord.name, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
+            Text(chord.label, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
             if (list.isNotEmpty()) {
                 ChordDiagram(list[i % list.size].frets, Modifier.width(200.dp).padding(top = 8.dp).clickable { i++ })
                 if (list.size > 1) TextButton(onClick = { i++ }) { Text("Другой вариант (${i % list.size + 1} из ${list.size})") }
