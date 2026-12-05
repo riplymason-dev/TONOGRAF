@@ -133,65 +133,88 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
         val shown = picked ?: ui.chord
         val shapes = remember(shown) { shown?.let { Fingerings.forChord(it) }.orEmpty() }
         LaunchedEffect(shown) { variant = 0 }
-        Column(
-            Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp).panel(RoundedCornerShape(28.dp))
-                .clickable(enabled = picked != null) { picked = null }.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            // во время игры только название, крупно; аппликатура — когда аккорд выбран в последовательности
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(if (picked != null) 0.4f else 1f), contentAlignment = Alignment.Center) {
-                FitText(shown?.name ?: "—", maxWidth * 0.68f, maxHeight * 0.8f,
-                    if (shown == null) muted else MaterialTheme.colorScheme.onSurface)
+        val chordBox: @Composable (Modifier) -> Unit = { mod ->
+            Column(
+                mod.panel(RoundedCornerShape(28.dp))
+                    .clickable(enabled = picked != null) { picked = null }.padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // во время игры только название, крупно; аппликатура — когда аккорд выбран в последовательности
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(if (picked != null) 0.4f else 1f), contentAlignment = Alignment.Center) {
+                    FitText(shown?.name ?: "—", maxWidth * 0.68f, maxHeight * 0.8f,
+                        if (shown == null) muted else MaterialTheme.colorScheme.onSurface)
+                }
+                if (picked != null) Box(Modifier.weight(0.6f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (shapes.isNotEmpty()) ChordDiagram(shapes[variant % shapes.size].frets,
+                        Modifier.fillMaxHeight().clickable(enabled = shapes.size > 1) { variant++ })
+                }
+                Text(
+                    when {
+                        ui.error != null -> ui.error!!
+                        denied -> "Нужен доступ к микрофону"
+                        picked != null && shapes.size > 1 -> "Схема: другая аппликатура. Окно: назад к игре"
+                        picked != null -> "Нажмите на окно, чтобы вернуться к игре"
+                        ui.history.isNotEmpty() -> "Нажмите на аккорд ниже, чтобы увидеть аппликатуру"
+                        onAir -> "Играйте"
+                        else -> "Микрофон выключен"
+                    },
+                    color = muted, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(top = 6.dp),
+                )
             }
-            if (picked != null) Box(Modifier.weight(0.6f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                if (shapes.isNotEmpty()) ChordDiagram(shapes[variant % shapes.size].frets,
-                    Modifier.fillMaxHeight().clickable(enabled = shapes.size > 1) { variant++ })
-            }
-            Text(
-                when {
-                    ui.error != null -> ui.error!!
-                    denied -> "Нужен доступ к микрофону"
-                    picked != null && shapes.size > 1 -> "Схема: другая аппликатура. Окно: назад к игре"
-                    picked != null -> "Нажмите на окно, чтобы вернуться к игре"
-                    ui.history.isNotEmpty() -> "Нажмите на аккорд ниже, чтобы увидеть аппликатуру"
-                    onAir -> "Играйте"
-                    else -> "Микрофон выключен"
-                },
-                color = muted, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(top = 6.dp),
-            )
+
         }
-        // сыгранное: сетка по 4 в строке, цвет по аккорду, фиксированная высота
-        Text("Последовательность аккордов", color = muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
-        val last = ui.history.takeLast(12)
-        val rows = (last.size + 3) / 4
-        Column(Modifier.fillMaxWidth().height(138.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (r in maxOf(0, rows - 3) until rows) {
-                Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (k in 0 until 4) {
-                        val h = last.getOrNull(r * 4 + k)
-                        if (h == null) Spacer(Modifier.weight(1f))
-                        else Box(
-                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp))
-                                .background(chordColor(h.chord.root, h.chord.type == ChordType.MIN || h.chord.type == ChordType.MIN7))
-                                .clickable { picked = h.chord }.padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) { Text(h.chord.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+        val sequence: @Composable () -> Unit = {
+            // сыгранное: сетка по 4 в строке, цвет по аккорду, фиксированная высота
+            Text("Последовательность аккордов", color = muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+            val last = ui.history.takeLast(12)
+            val rows = (last.size + 3) / 4
+            Column(Modifier.fillMaxWidth().height(138.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (r in maxOf(0, rows - 3) until rows) {
+                    Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (k in 0 until 4) {
+                            val h = last.getOrNull(r * 4 + k)
+                            if (h == null) Spacer(Modifier.weight(1f))
+                            else Box(
+                                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp))
+                                    .background(chordColor(h.chord.root, h.chord.type == ChordType.MIN || h.chord.type == ChordType.MIN7))
+                                    .clickable { picked = h.chord }.padding(horizontal = 8.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) { Text(h.chord.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                        }
                     }
                 }
             }
+
         }
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (!onAir) GlossyRoundButton(
-                face = Gloss.Green, faceDark = Gloss.GreenDark, icon = Icons.Filled.Mic, label = "СТАРТ",
-                description = "Начать запись", onClick = ::startIfAllowed,
-            ) else GlossyRoundButton(
-                face = Gloss.Red, faceDark = Gloss.RedDark, icon = Icons.Filled.Stop, label = "СТОП",
-                description = "Остановить и сохранить", onClick = ::stop,
-            )
+        val startStop: @Composable (Dp) -> Unit = { bs ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (!onAir) GlossyRoundButton(
+                    size = bs, face = Gloss.Green, faceDark = Gloss.GreenDark, icon = Icons.Filled.Mic, label = "СТАРТ",
+                    description = "Начать запись", onClick = ::startIfAllowed,
+                ) else GlossyRoundButton(
+                    size = bs, face = Gloss.Red, faceDark = Gloss.RedDark, icon = Icons.Filled.Stop, label = "СТОП",
+                    description = "Остановить и сохранить", onClick = ::stop,
+                )
+            }
+            Text(if (onAir) "Нажмите, чтобы остановить запись" else "Нажмите, чтобы начать запись", color = muted, fontSize = 14.sp,
+                textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
         }
-        Text(if (onAir) "Нажмите, чтобы остановить запись" else "Нажмите, чтобы начать запись", color = muted, fontSize = 14.sp,
-            textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        // в портрете всё столбиком; при повороте телефона окно аккорда слева, остальное справа
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            if (maxWidth > maxHeight) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                chordBox(Modifier.weight(1f).fillMaxHeight().padding(bottom = 4.dp))
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    sequence()
+                    Spacer(Modifier.weight(1f))
+                    startStop(84.dp)
+                }
+            } else Column(Modifier.fillMaxSize()) {
+                chordBox(Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp))
+                sequence()
+                Spacer(Modifier.height(12.dp))
+                startStop(132.dp)
+            }
+        }
     }
     naming?.let { n ->
         AlertDialog(

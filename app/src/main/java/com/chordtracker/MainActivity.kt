@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importAndAnalyze) }
                 var splash by rememberSaveable { mutableStateOf(true) }
                 var about by rememberSaveable { mutableStateOf(false) }
-                LaunchedEffect(Unit) { delay(1600); splash = false }
+                LaunchedEffect(Unit) { delay(2100); splash = false }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     when (screen) {
                         Screen.HOME -> Box(Modifier.navigationBarsPadding()) {
@@ -118,9 +118,9 @@ private fun BrandScreen(about: Boolean, onTap: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        if (about) Spacer(Modifier.height(48.dp)) else Spacer(Modifier.weight(0.6f))
+        if (about) Spacer(Modifier.height(48.dp)) else Spacer(Modifier.weight(0.35f))
         Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxWidth(0.72f).widthIn(max = 420.dp).aspectRatio(1f))
+            modifier = Modifier.fillMaxWidth(if (about) 0.72f else 0.756f).widthIn(max = 440.dp).aspectRatio(1f))
         if (!about) {
             Text("Распознавание гитарных аккордов по звуку", color = Color(0xFFE9E2D8), fontSize = 18.sp, lineHeight = 25.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 28.dp))
@@ -129,8 +129,8 @@ private fun BrandScreen(about: Boolean, onTap: () -> Unit) {
         if (about) {
             Spacer(Modifier.weight(1f))
             Text(
-                "ChordScan определяет аккорды песни и раскладывает их по тактам, с куплетами и припевами. " +
-                    "Слушает вашу игру через микрофон и показывает аппликатуры. Работает без интернета.",
+                "ChordScan определяет аккорды песни и раскладывает их по тактам, с куплетами и припевами.\n" +
+                    "Работает без сети интернет.",
                 color = Color(0xFFE9E2D8), fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
             )
             Text("Версия ${BuildConfig.VERSION_NAME}", color = Color(0xFFA39A90), fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))

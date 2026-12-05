@@ -57,7 +57,7 @@ fun HomeScreen(
                 }
             }
             Text(
-                "Аккорды песни по тактам, с куплетами и припевами. Работает без интернета, файл не покидает телефон.",
+                "Подбор аккордов по звуку с визуализацией тактов",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
             )
             Text("Версия ${com.chordtracker.BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
