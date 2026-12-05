@@ -244,25 +244,28 @@ fun SongScreen(vm: AppViewModel) {
                 }
             }
         }
-        PlayerBar(song, posState, playing, opts, vm, secOf, curBar) {
-            // аккорд под курсором: нажатие на такт переводит сюда, аппликатура рядом; размеры фиксированы
-            Row(Modifier.fillMaxWidth().height(84.dp).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val fr = cur?.let { shape(it) }
-                Box(Modifier.width(62.dp).fillMaxHeight().clickable(enabled = fr != null) { cur?.let { vm.nextVariant(it.name) } }, contentAlignment = Alignment.Center) {
-                    if (fr != null) ChordDiagram(fr, Modifier.fillMaxHeight())
-                }
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(cur?.name ?: "—", fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    Text("${labels[sec]} · такт ${curBar + 1}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-                Column(Modifier.width(76.dp), horizontalAlignment = Alignment.End) {
-                    Text("дальше", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(next?.name ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
-                        color = MaterialTheme.colorScheme.onSurface)
-                }
+        // текущий аккорд крупно: схема и название; нажатие на такт переводит сюда. Высота фиксирована.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 10.dp).height(190.dp)
+                .panel(RoundedCornerShape(22.dp)).padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val fr = cur?.let { shape(it) }
+            Box(Modifier.fillMaxHeight().aspectRatio(122f / 150f).clickable(enabled = fr != null) { cur?.let { vm.nextVariant(it.name) } },
+                contentAlignment = Alignment.Center) {
+                if (fr != null) ChordDiagram(fr, Modifier.fillMaxHeight())
+            }
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(cur?.name ?: "—", fontSize = 56.sp, lineHeight = 60.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
+                    color = MaterialTheme.colorScheme.onSurface)
+                Text("${labels[sec]} · такт ${curBar + 1}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Spacer(Modifier.height(14.dp))
+                Text("дальше", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(next?.name ?: "—", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                    color = MaterialTheme.colorScheme.onSurface)
             }
         }
+        PlayerBar(song, posState, playing, opts, vm, secOf, curBar) {}
     }
 
     if (settings) SettingsSheet(song, opts, vm::setOptions) { settings = false }
