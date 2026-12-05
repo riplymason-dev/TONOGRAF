@@ -116,11 +116,16 @@ private fun BrandScreen(about: Boolean, onTap: () -> Unit) {
             .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF2E2924), Color(0xFF0C0B0A))))
             .clickable(onClick = onTap).systemBarsPadding().padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (about) Arrangement.Top else Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
     ) {
-        if (about) Spacer(Modifier.height(48.dp))
+        if (about) Spacer(Modifier.height(48.dp)) else Spacer(Modifier.weight(0.6f))
         Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth(0.72f).widthIn(max = 420.dp).aspectRatio(1f))
+        if (!about) {
+            Text("Распознавание гитарных аккордов по звуку", color = Color(0xFFE9E2D8), fontSize = 18.sp, lineHeight = 25.sp,
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 28.dp))
+            Spacer(Modifier.weight(1f))
+        }
         if (about) {
             Spacer(Modifier.weight(1f))
             Text(

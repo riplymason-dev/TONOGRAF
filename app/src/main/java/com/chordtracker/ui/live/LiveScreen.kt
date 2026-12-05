@@ -28,6 +28,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.min
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -138,9 +143,12 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
                 .clickable(enabled = picked != null) { picked = null }.padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(shown?.name ?: "—", fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
-                color = if (shown == null) muted else MaterialTheme.colorScheme.onSurface)
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // во время игры только название, крупно; аппликатура — когда аккорд выбран в последовательности
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(if (picked != null) 0.4f else 1f), contentAlignment = Alignment.Center) {
+                FitText(shown?.name ?: "—", maxWidth * 0.68f, maxHeight * 0.8f,
+                    if (shown == null) muted else MaterialTheme.colorScheme.onSurface)
+            }
+            if (picked != null) Box(Modifier.weight(0.6f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (shapes.isNotEmpty()) ChordDiagram(shapes[variant % shapes.size].frets,
                     Modifier.fillMaxHeight().clickable(enabled = shapes.size > 1) { variant++ })
             }
@@ -148,8 +156,9 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
                 when {
                     ui.error != null -> ui.error!!
                     denied -> "Нужен доступ к микрофону"
+                    picked != null && shapes.size > 1 -> "Схема: другая аппликатура. Окно: назад к игре"
                     picked != null -> "Нажмите на окно, чтобы вернуться к игре"
-                    shapes.size > 1 -> "Нажмите на схему: другая аппликатура"
+                    ui.history.isNotEmpty() -> "Нажмите на аккорд ниже, чтобы увидеть аппликатуру"
                     onAir -> "Играйте"
                     else -> "Микрофон выключен"
                 },
@@ -204,4 +213,18 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
             dismissButton = { TextButton(onClick = { naming = null; discard(); if (leaving) onBack() }) { Text("Не сохранять") } },
         )
     }
+}
+
+/** Название аккорда максимально крупно, но не шире [w] и не выше [h]: G и Cadd9 одинаково удобно читать. */
+@Composable
+private fun FitText(text: String, w: Dp, h: Dp, color: Color) {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = TextStyle(fontSize = 100.sp, lineHeight = 100.sp, fontWeight = FontWeight.ExtraBold)
+    val size = remember(text, w, h) {
+        val r = measurer.measure(text, base, maxLines = 1, softWrap = false)
+        val k = with(density) { min(w.toPx() / r.size.width, h.toPx() / r.size.height) }
+        (100f * k).coerceIn(24f, 220f)
+    }
+    Text(text, style = base.copy(fontSize = size.sp, lineHeight = size.sp), color = color, maxLines = 1, softWrap = false)
 }

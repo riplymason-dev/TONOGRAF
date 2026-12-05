@@ -12,6 +12,7 @@ class Frame(val rms: Double, val chroma: DoubleArray, val bass: Int)
  */
 object Chroma {
     const val FRAME = 8192
+    var MAX_DEV = 0.25
 
     private val hann = DoubleArray(FRAME) { 0.5 - 0.5 * cos(2 * PI * it / (FRAME - 1)) }
 
@@ -32,20 +33,35 @@ object Chroma {
         val hi = min(half - 2, ceil(2000.0 * n / sampleRate).toInt())
         var mx = 0.0
         for (k in lo..hi) if (mag[k] > mx) mx = mag[k]
-        val chroma = DoubleArray(12)
-        var bass = -1; var bassF = Double.MAX_VALUE
+        // пики спектра: частота и сила
+        val pf = ArrayList<Double>(); val pm = ArrayList<Double>()
         if (mx > 0) for (k in lo..hi) {
             val m = mag[k]
             if (m < mx * 0.03 || m < mag[k - 1] || m < mag[k + 1]) continue
             val a = mag[k - 1]; val c = mag[k + 1]
             val den = a - 2 * m + c
             val d = 0.5 * (a - c) / (if (den == 0.0) 1e-12 else den)
-            val f = (k + d) * sampleRate / n
-            val midi = 69 + 12 * ln(f / 440) / ln(2.0)
+            pf.add((k + d) * sampleRate / n); pm.add(m)
+        }
+        // строй инструмента по сильным пикам (круговое среднее отклонений): гитара может быть
+        // подстроена не точно по 440 Гц. После поправки отбрасываем всё, что дальше 25 центов
+        // от полутона, — так уходят 7-я и 11-я гармоники, из-за которых простые аккорды казались септаккордами.
+        var cs = 0.0; var sn = 0.0
+        for (i in pf.indices) {
+            val midi = 69 + 12 * ln(pf[i] / 440) / ln(2.0)
+            val w = pm[i] / mx
+            cs += w * cos(2 * PI * midi); sn += w * sin(2 * PI * midi)
+        }
+        val tune = if (cs == 0.0 && sn == 0.0) 0.0 else atan2(sn, cs) / (2 * PI)
+        val chroma = DoubleArray(12)
+        var bass = -1; var bassF = Double.MAX_VALUE
+        for (i in pf.indices) {
+            val f = pf[i]; val m = pm[i]
+            val midi = 69 + 12 * ln(f / 440) / ln(2.0) - tune
             val near = midi.roundToInt()
             val dev = abs(midi - near)
-            if (dev > 0.4) continue
-            val w = sqrt(m / mx) * (1 - dev) * (if (f > 800) 800 / f else 1.0)
+            if (dev > MAX_DEV) continue
+            val w = sqrt(m / mx) * (1 - 2 * dev) * (if (f > 800) 800 / f else 1.0)
             val pc = Math.floorMod(near, 12)
             chroma[pc] += w
             if (f < 330 && m > mx * 0.15 && f < bassF) { bassF = f; bass = pc }
