@@ -64,15 +64,6 @@ fun HomeScreen(
         }
         item { BigAction(Icons.Filled.Add, "Открыть песню", "MP3, M4A, WAV, OGG, FLAC", Gloss.Brass, Gloss.BrassDark, onOpenFile) }
         item { BigAction(Icons.Filled.Mic, "Микрофон", "Сыграйте сами: аккорды и такты сохранятся", Gloss.Green, Gloss.GreenDark, onLive) }
-        item {
-            Row(
-                Modifier.fillMaxWidth().panel(RoundedCornerShape(16.dp)).clickable(onClick = onDemo).padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Попробовать на демо-песне", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("такты и части", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
         if (error != null) item { Text(error, color = Accent, fontWeight = FontWeight.SemiBold) }
         item { Text("Мои песни", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp, start = 2.dp)) }
         if (songs.isEmpty()) item {

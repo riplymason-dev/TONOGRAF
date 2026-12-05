@@ -13,6 +13,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,6 +52,7 @@ import java.util.Locale
  * и сетка сыгранных. Все блоки фиксированного размера, экран не прокручивается и не прыгает.
  */
 private val OnAirGreen = Color(0xFF2E9D44)
+private val MicOffRed = Color(0xFFD93025)
 
 @Composable
 fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, sampleRate: Int) -> Unit) {
@@ -105,18 +109,25 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
                 Text("Назад", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
             Spacer(Modifier.weight(1f))
-            Row(
-                Modifier.clip(RoundedCornerShape(8.dp))
-                    .background(if (onAir) OnAirGreen else MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.Filled.Mic, null, tint = if (onAir) Color.White else muted, modifier = Modifier.size(16.dp))
-                Text("ON AIR", color = if (onAir) Color.White else muted, fontSize = 14.sp, fontWeight = FontWeight.Black,
-                    letterSpacing = 1.sp, modifier = Modifier.padding(start = 6.dp))
+            // индикатор состояния: красный перечёркнутый микрофон или зелёный пульсирующий
+            val pulse = rememberInfiniteTransition(label = "pulse")
+            val glow by pulse.animateFloat(0.35f, 0f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "glow")
+            val ring by pulse.animateFloat(1f, 1.45f, infiniteRepeatable(tween(1100), RepeatMode.Restart), label = "ring")
+            Row(Modifier.width(186.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 10.dp)) {
+                    Text(if (onAir) "ON AIR" else "Микрофон", fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp,
+                        color = if (onAir) OnAirGreen else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                    Text(if (onAir) "идёт запись · %d:%02d".format(seconds / 60, seconds % 60) else "выключен",
+                        fontSize = 13.sp, color = muted, maxLines = 1)
+                }
+                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    if (onAir) Box(Modifier.size(40.dp).graphicsLayer { scaleX = ring; scaleY = ring; alpha = glow * 2.5f }
+                        .clip(CircleShape).background(OnAirGreen))
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (onAir) OnAirGreen else MicOffRed), contentAlignment = Alignment.Center) {
+                        Icon(if (onAir) Icons.Filled.Mic else Icons.Filled.MicOff, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
+                }
             }
-            Text("%d:%02d".format(seconds / 60, seconds % 60), color = if (onAir) MaterialTheme.colorScheme.onSurface else muted,
-                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp), textAlign = TextAlign.End)
         }
         // аккорд и его аппликатура прямо в большом окне; размеры фиксированы
         val shown = picked ?: ui.chord
@@ -140,7 +151,7 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
                     picked != null -> "Нажмите на окно, чтобы вернуться к игре"
                     shapes.size > 1 -> "Нажмите на схему: другая аппликатура"
                     onAir -> "Играйте"
-                    else -> "Нажмите ON AIR и играйте"
+                    else -> "Микрофон выключен"
                 },
                 color = muted, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.padding(top = 6.dp),
             )
@@ -168,13 +179,15 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (!onAir) GlossyRoundButton(
-                face = Gloss.Green, faceDark = Gloss.GreenDark, icon = Icons.Filled.Mic, label = "ON AIR",
+                face = Gloss.Green, faceDark = Gloss.GreenDark, icon = Icons.Filled.Mic, label = "СТАРТ",
                 description = "Начать запись", onClick = ::startIfAllowed,
             ) else GlossyRoundButton(
                 face = Gloss.Red, faceDark = Gloss.RedDark, icon = Icons.Filled.Stop, label = "СТОП",
                 description = "Остановить и сохранить", onClick = ::stop,
             )
         }
+        Text(if (onAir) "Нажмите, чтобы остановить запись" else "Нажмите, чтобы начать запись", color = muted, fontSize = 14.sp,
+            textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
     naming?.let { n ->
         AlertDialog(
