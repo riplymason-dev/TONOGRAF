@@ -84,7 +84,7 @@ private fun <T> bsearch(list: List<T>, t: Double, start: (T) -> Double): Int {
 }
 
 /** Ячейка такта: группы одинаковых долей. */
-private class Cell(val name: String?, val beats: Int)
+private class Cell(val chord: Chord?, val beats: Int, val showName: Boolean)
 private sealed interface Item { data class Header(val sec: Int) : Item; data class Line(val sec: Int, val from: Int, val to: Int) : Item }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -109,14 +109,17 @@ fun SongScreen(vm: AppViewModel) {
         }
     }
     val itemOfBar = remember(items) { IntArray(a.bars.size).also { arr -> items.forEachIndexed { i, it -> if (it is Item.Line) for (b in it.from until it.to) arr[b] = i } } }
+    // ячейки тактов: группы одинаковых долей; название пишется только там, где аккорд меняется
     val cells = remember(song, opts) {
         var prev: String? = null
         a.bars.map { bar ->
-            val g = ArrayList<Pair<String?, Int>>()
-            bar.chords.forEach { c -> val n = opts.show(c)?.name; if (g.isNotEmpty() && g.last().first == n) g[g.size - 1] = n to g.last().second + 1 else g += n to 1 }
-            val rep = g.size == 1 && g[0].first != null && g[0].first == prev
-            g.lastOrNull()?.first?.let { prev = it }
-            rep to g.map { Cell(it.first, it.second) }
+            val g = ArrayList<Cell>()
+            bar.chords.forEach { c ->
+                val d = opts.show(c)
+                if (g.isNotEmpty() && g.last().chord?.name == d?.name) g[g.size - 1] = Cell(d, g.last().beats + 1, g.last().showName)
+                else { g += Cell(d, 1, d != null && d.name != prev); prev = d?.name ?: prev }
+            }
+            g
         }
     }
     fun shape(c: Chord): IntArray? { val l = Fingerings.forChord(c); return if (l.isEmpty()) null else l[(variants[c.name] ?: 0) % l.size].frets }
@@ -223,9 +226,9 @@ fun SongScreen(vm: AppViewModel) {
                                 }
                             } else if (it is Item.Line) {
                                 val isCurLine by remember(it) { derivedStateOf { curBar in it.from until it.to } }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(bottom = 3.dp)) {
                                     for (b in it.from until it.to) {
-                                        BarCell(b, cells[b].second, cells[b].first, isCurLine && curBar == b,
+                                        BarCell(cells[b], isCurLine && curBar == b,
                                             { val bar = a.bars[b]; ((posState.value - bar.start) / (bar.end - bar.start)).toFloat().coerceIn(0f, 1f) },
                                             Modifier.weight(1f)) { vm.seekBar(b) }
                                     }
@@ -273,30 +276,34 @@ private fun plural(n: Int, a: String, b: String, c: String): String {
     return if (m == 1 && h != 11) a else if (m in 2..4 && (h < 12 || h > 14)) b else c
 }
 
+/** Такт как в нотной сетке: закрашен цветом аккорда, название только при смене аккорда. */
 @Composable
-private fun BarCell(index: Int, cells: List<Cell>, repeat: Boolean, current: Boolean, progress: () -> Float, modifier: Modifier, onClick: () -> Unit) {
-    val accent = Accent
+private fun BarCell(cells: List<Cell>, current: Boolean, progress: () -> Float, modifier: Modifier, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val empty = MaterialTheme.colorScheme.surfaceVariant
     Box(
-        modifier.height(58.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
-            .border(2.dp, if (current) accent else Color.Transparent, RoundedCornerShape(12.dp))
+        modifier.height(52.dp).clip(RoundedCornerShape(6.dp))
             .drawWithContent {
                 drawContent()
-                if (current) drawRect(accent, Offset(0f, size.height - 4.dp.toPx()), Size(size.width * progress(), 4.dp.toPx()))
+                if (current) {
+                    drawRect(Color.White.copy(alpha = 0.85f), Offset(0f, size.height - 5.dp.toPx()), Size(size.width * progress(), 5.dp.toPx()))
+                    drawRoundRect(ink, Offset(1.5.dp.toPx(), 1.5.dp.toPx()), Size(size.width - 3.dp.toPx(), size.height - 3.dp.toPx()),
+                        CornerRadius(5.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+                }
             }
             .clickable(onClick = onClick),
     ) {
         Row(Modifier.fillMaxSize()) {
-            val fs = when (cells.size) { 1, 2 -> 19.sp; 3 -> 15.sp; else -> 13.sp }
             cells.forEachIndexed { i, c ->
-                if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                Box(Modifier.weight(c.beats.toFloat()).fillMaxHeight().padding(horizontal = if (cells.size > 2) 3.dp else 8.dp), contentAlignment = Alignment.CenterStart) {
-                    Text(c.name ?: "—", fontSize = fs, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
-                        fontWeight = if (c.name == null || repeat) FontWeight.Normal else FontWeight.Bold,
-                        color = if (c.name == null || repeat) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                if (i > 0) Spacer(Modifier.width(2.dp))
+                val bg = c.chord?.let { com.chordtracker.ui.theme.chordColor(it.root, it.type == ChordType.MIN || it.type == ChordType.MIN7) } ?: empty
+                Box(Modifier.weight(c.beats.toFloat()).fillMaxHeight().background(bg).padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
+                    if (c.showName && c.chord != null)
+                        Text(c.chord.name, fontSize = if (cells.size > 2) 14.sp else 20.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                 }
             }
         }
-        Text("${index + 1}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 6.dp))
     }
 }
 

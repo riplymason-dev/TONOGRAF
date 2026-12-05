@@ -30,6 +30,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.chordtracker.engine.Chord
+import com.chordtracker.engine.ChordType
+import com.chordtracker.ui.theme.chordColor
+import androidx.compose.ui.graphics.Color
 import com.chordtracker.ui.common.ChordSheet
 
 /**
@@ -82,14 +85,24 @@ fun LiveScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
             )
         }
-        // последние аккорды: одна строка фиксированной высоты, без стрелок
-        Row(Modifier.fillMaxWidth().height(48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            val last = ui.history.takeLast(6)
-            last.forEachIndexed { i, h ->
-                val w = (i + 1).toFloat() / last.size
-                Text(h.chord.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                    modifier = Modifier.alpha(0.35f + 0.65f * w).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { sheet = h.chord }.padding(horizontal = 12.dp, vertical = 8.dp))
+        // сыгранная последовательность: сетка по 4 в строке, цвет по аккорду (как в листе тактов)
+        Text("Сыграно", color = muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
+        val last = ui.history.takeLast(12)
+        val rows = (last.size + 3) / 4
+        Column(Modifier.fillMaxWidth().height(3 * 44.dp + 2 * 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (r in maxOf(0, rows - 3) until rows) {
+                Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (k in 0 until 4) {
+                        val h = last.getOrNull(r * 4 + k)
+                        if (h == null) Spacer(Modifier.weight(1f))
+                        else Box(
+                            Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(6.dp))
+                                .background(chordColor(h.chord.root, h.chord.type == ChordType.MIN || h.chord.type == ChordType.MIN7))
+                                .clickable { sheet = h.chord }.padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) { Text(h.chord.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                    }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))

@@ -24,6 +24,15 @@ fun SectionKind.color(): Color = when (this) {
     SectionKind.OUTRO -> Color(0xFF8A94A6)
 }
 
+/**
+ * Цвет аккорда для сетки тактов: оттенок по тонике (по квинтовому кругу, родственные аккорды рядом),
+ * минор чуть темнее. Один и тот же аккорд всегда одного цвета.
+ */
+fun chordColor(root: Int, minor: Boolean): Color {
+    val hue = ((root * 7) % 12) * 30f
+    return Color.hsl((hue + 195f) % 360f, 0.62f, if (minor) 0.40f else 0.50f)
+}
+
 private val Dark = darkColorScheme(
     primary = Accent, onPrimary = Color.White,
     background = Color(0xFF15110E), onBackground = Color(0xFFF3ECE4),

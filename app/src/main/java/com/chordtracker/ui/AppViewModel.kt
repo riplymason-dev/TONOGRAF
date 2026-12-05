@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.chordtracker.data.SavedSong
 import com.chordtracker.data.SongStore
 import com.chordtracker.engine.AudioDecoder
+import com.chordtracker.engine.DemoSong
 import com.chordtracker.engine.SectionKind
 import com.chordtracker.engine.SongAnalyzer
 import kotlinx.coroutines.CancellationException
@@ -82,15 +83,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val name = ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }?.substringBeforeLast('.') ?: "Песня"
+        analyzeInto(name) { file -> ctx.contentResolver.openInputStream(uri)!!.use { inp -> file.outputStream().use { inp.copyTo(it) } } }
+    }
+
+    /** Демо-песня, чтобы сразу увидеть такты и части без своего файла. */
+    fun openDemo() = analyzeInto("Демо-песня") { file -> DemoSong.writeWav(file) }
+
+    private fun analyzeInto(name: String, fill: (File) -> Unit) {
+        job?.cancel()
+        val ctx = getApplication<Application>()
         error.value = null
         job = viewModelScope.launch {
             val id = System.currentTimeMillis().toString()
             val file = File(store.audioDir, id)
             try {
                 busy.value = Busy(name, 0f, 0)
-                withContext(Dispatchers.IO) {
-                    ctx.contentResolver.openInputStream(uri)!!.use { inp -> file.outputStream().use { inp.copyTo(it) } }
-                }
+                withContext(Dispatchers.IO) { fill(file) }
                 val decoded = withContext(Dispatchers.Default) {
                     AudioDecoder.decode(ctx, Uri.fromFile(file)) { p -> busy.value = Busy(name, 0.3f * p, 0) }
                 }

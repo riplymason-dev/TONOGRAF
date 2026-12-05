@@ -59,7 +59,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     when (screen) {
                         Screen.HOME -> Box(Modifier.navigationBarsPadding()) {
-                            HomeScreen(songs, error, { picker.launch(arrayOf("audio/*", "video/*")) }, vm::openLive, vm::open, vm::delete)
+                            HomeScreen(songs, error, { picker.launch(arrayOf("audio/*", "video/*")) }, vm::openLive, vm::openDemo, vm::open, vm::delete)
                         }
                         Screen.SONG -> { BackHandler(onBack = vm::goHome); SongScreen(vm) }
                         Screen.LIVE -> {

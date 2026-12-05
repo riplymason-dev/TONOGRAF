@@ -33,7 +33,7 @@ import com.chordtracker.ui.theme.color
 @Composable
 fun HomeScreen(
     songs: List<SavedSong>, error: String?,
-    onOpenFile: () -> Unit, onLive: () -> Unit, onOpen: (SavedSong) -> Unit, onDelete: (SavedSong) -> Unit,
+    onOpenFile: () -> Unit, onLive: () -> Unit, onDemo: () -> Unit, onOpen: (SavedSong) -> Unit, onDelete: (SavedSong) -> Unit,
 ) {
     var confirm by remember { mutableStateOf<SavedSong?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -50,6 +50,15 @@ fun HomeScreen(
         }
         item { BigAction(Icons.Filled.Add, "Открыть песню", "MP3, M4A, WAV, OGG, FLAC", Accent, onOpenFile) }
         item { BigAction(Icons.Filled.Mic, "Слушать с микрофона", "Аккорд, который играете сейчас", Color(0xFF27B8A2), onLive) }
+        item {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onDemo).padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Попробовать на демо-песне", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("такты и части", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         if (error != null) item { Text(error, color = Accent, fontWeight = FontWeight.SemiBold) }
         item { Text("Мои песни", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp, start = 2.dp)) }
         if (songs.isEmpty()) item {
