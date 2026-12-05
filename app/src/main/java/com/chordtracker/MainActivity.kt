@@ -31,6 +31,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.Text
 import androidx.compose.ui.unit.sp
@@ -65,7 +69,6 @@ class MainActivity : ComponentActivity() {
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importAndAnalyze) }
                 var splash by rememberSaveable { mutableStateOf(true) }
                 var about by rememberSaveable { mutableStateOf(false) }
-                LaunchedEffect(Unit) { delay(2100); splash = false }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     when (screen) {
                         Screen.HOME -> Box(Modifier.navigationBarsPadding()) {
@@ -84,8 +87,8 @@ class MainActivity : ComponentActivity() {
                     BrandScreen(about = true) { about = false }
                 }
                 // заставка: картинка пользователя на весь экран, плавно исчезает
-                AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(500))) {
-                    BrandScreen(about = false) { splash = false }
+                AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(1000))) {
+                    IntroSplash { splash = false }
                 }
             }
         }
@@ -110,7 +113,7 @@ class MainActivity : ComponentActivity() {
 
 /** Заставка и экран «О программе»: эмблема на тёмном фоне, для «О программе» ещё описание и авторство. */
 @Composable
-private fun BrandScreen(about: Boolean, onTap: () -> Unit) {
+private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, blocks: Int = 0, onTap: () -> Unit) {
     Column(
         Modifier.fillMaxSize()
             .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF2E2924), Color(0xFF0C0B0A))))
@@ -118,12 +121,23 @@ private fun BrandScreen(about: Boolean, onTap: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        if (about) Spacer(Modifier.height(48.dp)) else Spacer(Modifier.weight(0.35f))
+        if (about) Spacer(Modifier.height(48.dp)) else Spacer(Modifier.weight(0.18f))
         Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxWidth(if (about) 0.72f else 0.756f).widthIn(max = 440.dp).aspectRatio(1f))
+            modifier = Modifier.fillMaxWidth(if (about) 0.72f else 0.756f).widthIn(max = 440.dp).aspectRatio(1f).graphicsLayer { alpha = logoAlpha })
         if (!about) {
+            // цветные блоки аккордов мелодии: место под них занято заранее, экран не сдвигается
+            Row(Modifier.padding(top = 28.dp).fillMaxWidth(0.86f).widthIn(max = 460.dp).height(46.dp)) {
+                IntroChords.forEachIndexed { i, (name, col) ->
+                    val a by animateFloatAsState(if (i < blocks) 1f else 0f, tween(160), label = "b$i")
+                    Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = 0.85f + 0.15f * a }
+                        .background(col), contentAlignment = Alignment.Center) {
+                        Text(name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             Text("Распознавание гитарных аккордов по звуку", color = Color(0xFFE9E2D8), fontSize = 18.sp, lineHeight = 25.sp,
-                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 28.dp))
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 18.dp).graphicsLayer { alpha = logoAlpha })
             Spacer(Modifier.weight(1f))
         }
         if (about) {
@@ -138,5 +152,45 @@ private fun BrandScreen(about: Boolean, onTap: () -> Unit) {
             Text("2026 © ARTEZ WEB Custom", color = Color(0xFFE0A84E), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(28.dp))
         }
+    }
+}
+
+/** Аккорды мелодии заставки и их цвета. */
+private val IntroChords = listOf(
+    "Am" to Color(0xFF00A651), "G" to Color(0xFFE02B1D), "F" to Color(0xFF808080), "E" to Color(0xFF4A6BB5),
+)
+/** Моменты смены аккордов в intro_chords.mp3, мс (найдены по спектру и атакам звука). */
+private val IntroChangesMs = longArrayOf(100, 770, 1350, 1940)
+private const val INTRO_SOUND_MS = 3300L
+
+/**
+ * Заставка: эмблема плавно появляется, затем звучит мелодия из четырёх аккордов,
+ * и над надписью синхронно с каждой сменой появляется цветной блок. Потом плавный уход на главный экран.
+ * Касание пропускает заставку.
+ */
+@Composable
+private fun IntroSplash(onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val logo = remember { Animatable(0f) }
+    var blocks by remember { mutableIntStateOf(0) }
+    val player = remember {
+        runCatching { android.media.MediaPlayer.create(ctx, R.raw.intro_chords) }.getOrNull()
+    }
+    DisposableEffect(Unit) { onDispose { runCatching { player?.stop(); player?.release() } } }
+    LaunchedEffect(Unit) {
+        logo.animateTo(1f, tween(900))
+        if (player == null) { delay(1500); onDone(); return@LaunchedEffect }
+        player.start()
+        // блоки по реальному положению воспроизведения, а не по таймеру: так они не расходятся со звуком
+        for ((i, at) in IntroChangesMs.withIndex()) {
+            while (runCatching { player.currentPosition.toLong() }.getOrDefault(at) < at) delay(10)
+            blocks = i + 1
+        }
+        while (runCatching { player.isPlaying && player.currentPosition < INTRO_SOUND_MS }.getOrDefault(false)) delay(20)
+        onDone()
+    }
+    BrandScreen(about = false, logoAlpha = logo.value, blocks = blocks) {
+        runCatching { player?.pause() }
+        onDone()
     }
 }
