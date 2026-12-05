@@ -31,6 +31,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.fadeIn
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.chordtracker.ui.AppViewModel
 import com.chordtracker.ui.Screen
@@ -58,11 +64,12 @@ class MainActivity : ComponentActivity() {
                 val error by vm.error.collectAsStateWithLifecycle()
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importAndAnalyze) }
                 var splash by rememberSaveable { mutableStateOf(true) }
+                var about by rememberSaveable { mutableStateOf(false) }
                 LaunchedEffect(Unit) { delay(1600); splash = false }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
                     when (screen) {
                         Screen.HOME -> Box(Modifier.navigationBarsPadding()) {
-                            HomeScreen(songs, error, { picker.launch(arrayOf("audio/*", "video/*")) }, vm::openLive, vm::openDemo, vm::open, vm::delete)
+                            HomeScreen(songs, error, { picker.launch(arrayOf("audio/*", "video/*")) }, vm::openLive, vm::openDemo, vm::open, vm::delete, vm::rename) { about = true }
                         }
                         Screen.SONG -> { BackHandler(onBack = vm::goHome); SongScreen(vm) }
                         Screen.LIVE -> Box(Modifier.navigationBarsPadding()) {
@@ -71,18 +78,14 @@ class MainActivity : ComponentActivity() {
                     }
                     busy?.let { BusyDialog(it, vm::cancelAnalysis) }
                 }
+                // «О программе»: та же заставка, эмблема выше, под ней текст; нажатие возвращает назад
+                if (about) BackHandler { about = false }
+                AnimatedVisibility(about, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
+                    BrandScreen(about = true) { about = false }
+                }
                 // заставка: картинка пользователя на весь экран, плавно исчезает
                 AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(500))) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF2E2924), Color(0xFF0C0B0A))))
-                            .clickable { splash = false },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        // эмблема с отступами от краёв на любом экране
-                        Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth(0.72f).widthIn(max = 420.dp).aspectRatio(1f))
-                    }
+                    BrandScreen(about = false) { splash = false }
                 }
             }
         }
@@ -102,5 +105,33 @@ class MainActivity : ComponentActivity() {
             else -> null
         }
         uri?.let(vm::importAndAnalyze)
+    }
+}
+
+/** Заставка и экран «О программе»: эмблема на тёмном фоне, для «О программе» ещё описание и авторство. */
+@Composable
+private fun BrandScreen(about: Boolean, onTap: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF2E2924), Color(0xFF0C0B0A))))
+            .clickable(onClick = onTap).systemBarsPadding().padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (about) Arrangement.Top else Arrangement.Center,
+    ) {
+        if (about) Spacer(Modifier.height(48.dp))
+        Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth(0.72f).widthIn(max = 420.dp).aspectRatio(1f))
+        if (about) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                "ChordScan определяет аккорды песни и раскладывает их по тактам, с куплетами и припевами. " +
+                    "Слушает вашу игру через микрофон и показывает аппликатуры. Работает без интернета.",
+                color = Color(0xFFE9E2D8), fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
+            )
+            Text("Версия ${BuildConfig.VERSION_NAME}", color = Color(0xFFA39A90), fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))
+            Spacer(Modifier.weight(1f))
+            Text("2026 © ARTEZ WEB Custom", color = Color(0xFFE0A84E), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(28.dp))
+        }
     }
 }

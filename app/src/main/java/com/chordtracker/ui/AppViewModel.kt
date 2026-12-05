@@ -146,6 +146,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         screen.value = Screen.SONG
     }
 
+    fun rename(s: SavedSong, name: String) {
+        val n = name.trim(); if (n.isEmpty() || n == s.name) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { store.save(SavedSong(s.id, n, s.created, s.audio, s.analysis, s.kinds)) }
+            refresh()
+        }
+    }
+
     fun delete(s: SavedSong) { viewModelScope.launch { withContext(Dispatchers.IO) { store.delete(s.id) }; refresh() } }
 
     fun setKind(section: Int, kind: SectionKind) {

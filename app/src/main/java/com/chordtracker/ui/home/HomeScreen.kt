@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,16 +39,18 @@ import com.chordtracker.ui.theme.color
 fun HomeScreen(
     songs: List<SavedSong>, error: String?,
     onOpenFile: () -> Unit, onLive: () -> Unit, onDemo: () -> Unit, onOpen: (SavedSong) -> Unit, onDelete: (SavedSong) -> Unit,
+    onRename: (SavedSong, String) -> Unit, onAbout: () -> Unit,
 ) {
     var confirm by remember { mutableStateOf<SavedSong?>(null) }
+    var renaming by remember { mutableStateOf<Pair<SavedSong, String>?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.chordtracker.R.drawable.emblem), null, Modifier.size(56.dp))
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.chordtracker.R.drawable.emblem), "О программе", Modifier.size(56.dp).clickable(onClick = onAbout))
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = Color(0xFFF4EFE8))) { append("Chord") }
                     withStyle(SpanStyle(color = Accent)) { append("Scan") }
-                }, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                }, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 12.dp).weight(1f).clickable(onClick = onAbout))
                 val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
                 IconButton(onClick = { act?.finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()) }) {
                     Icon(Icons.AutoMirrored.Filled.ExitToApp, "Выйти", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -92,9 +95,19 @@ fun HomeScreen(
                         }
                     }
                 }
+                IconButton(onClick = { renaming = s to s.name }) { Icon(Icons.Outlined.Edit, "Переименовать", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                 IconButton(onClick = { confirm = s }) { Icon(Icons.Outlined.Delete, "Удалить", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
+    }
+    renaming?.let { (s, n) ->
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Название") },
+            text = { OutlinedTextField(n, { renaming = s to it }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = { TextButton(onClick = { onRename(s, n); renaming = null }) { Text("Сохранить") } },
+            dismissButton = { TextButton(onClick = { renaming = null }) { Text("Отмена") } },
+        )
     }
     confirm?.let { s ->
         AlertDialog(
