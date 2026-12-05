@@ -14,11 +14,8 @@ data class HistoryItem(val chord: Chord, val atMs: Long)
 
 data class LiveUi(
     val listening: Boolean = false,
-    val kind: TrackStateKind = TrackStateKind.SILENCE,
-    val chord: Chord? = null,
-    val confidence: Float = 0f,          // 0..1, mapped from score 0.6..1.0
-    val chroma: DoubleArray = DoubleArray(12),
-    val alternatives: List<Pair<Chord, Float>> = emptyList(),
+    val sound: Boolean = false,          // слышен ли звук (для индикатора «слушаю»)
+    val chord: Chord? = null,            // последний уверенно распознанный аккорд, держится до смены
     val history: List<HistoryItem> = emptyList(),
     val error: String? = null,
 )
@@ -36,7 +33,6 @@ class LiveListener(private val scope: CoroutineScope) {
     companion object {
         const val SR = 44100
         const val HOP = 4410
-        private fun conf(score: Double) = ((score - 0.6) / 0.4).coerceIn(0.0, 1.0).toFloat()
     }
 
     @SuppressLint("MissingPermission")
@@ -75,15 +71,8 @@ class LiveListener(private val scope: CoroutineScope) {
                     val hist = if (st.changed && st.current != null)
                         (prev.history + HistoryItem(st.current!!, System.currentTimeMillis() - t0)).takeLast(50)
                     else prev.history
-                    _ui.value = prev.copy(
-                        kind = st.kind,
-                        chord = st.current,
-                        confidence = if (st.kind == TrackStateKind.SILENCE) 0f else conf(st.score),
-                        chroma = st.chroma,
-                        alternatives = st.ranked.drop(1).take(3).map { it.first to conf(it.second) },
-                        history = hist,
-                        error = null,
-                    )
+                    val next = prev.copy(sound = st.kind != TrackStateKind.SILENCE, chord = st.current, history = hist, error = null)
+                    if (next != prev) _ui.value = next
                 }
             } catch (e: Exception) {
                 _ui.value = _ui.value.copy(error = "Микрофон перестал отвечать")

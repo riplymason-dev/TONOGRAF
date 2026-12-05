@@ -47,7 +47,8 @@ object SongAnalyzer {
     const val SAMPLE_RATE = 11025
 
     private class Tpl(val chord: Chord, val v: DoubleArray, val prior: Double)
-    private val types = listOf(ChordType.MAJ to 0.0, ChordType.MIN to 0.0, ChordType.DOM7 to -0.06, ChordType.MIN7 to -0.06, ChordType.MAJ7 to -0.08)
+    // Простой словарь: мажор, минор, септаккорд. Редкие типы распознаются хуже всего и путают.
+    private val types = listOf(ChordType.MAJ to 0.0, ChordType.MIN to 0.0, ChordType.DOM7 to -0.06)
     private val T: List<Tpl> by lazy {
         types.flatMap { (ty, pr) ->
             (0 until 12).map { r ->
@@ -59,7 +60,8 @@ object SongAnalyzer {
         }
     }
     private val NC get() = T.size
-    private val HS = arrayOf(19 to 0.2, 28 to 0.25, 31 to 0.1)
+    /** Гармоники 1..8: сдвиг в полутонах и вес (для разложения спектра на ноты). */
+    private val HARM: Array<Pair<Int, Double>> = Array(8) { k -> (12 * ln(k + 1.0) / ln(2.0)).roundToInt() to 0.75.pow(k) }
 
     private class Frames(val c: Array<DoubleArray>, val b: Array<DoubleArray>, val e: DoubleArray, val dt: Double, val t0: Double)
     private class Onset(val o: DoubleArray, val fps: Double, val t0: Double)
@@ -148,11 +150,12 @@ object SongAnalyzer {
     // ---------- features ----------
     private fun chroma(x: FloatArray, sr: Int, prog: (Float) -> Unit): Frames {
         val n = 4096; val hop = 1024; val win = hann(n)
+        val tuning = estimateTuning(x, sr); val ref = 440 * 2.0.pow(tuning / 12)
         val mlo = 28; val mhi = 88; val nn = mhi - mlo + 1
         val mk = ArrayList<Int>(); val mn = ArrayList<Int>(); val mw = ArrayList<Double>()
         for (k in 1 until n / 2) {
             val fr = k.toDouble() * sr / n; if (fr < 40 || fr > 2200) continue
-            val m = 69 + 12 * ln(fr / 440) / ln(2.0); val note = m.roundToInt()
+            val m = 69 + 12 * ln(fr / ref) / ln(2.0); val note = m.roundToInt()
             if (note < mlo || note > mhi) continue
             val d = abs(m - note); if (d > 0.42) continue
             mk += k; mn += note - mlo; mw += cos(d * PI / 1.2)
@@ -160,12 +163,13 @@ object SongAnalyzer {
         val nF = max(1, (x.size - n) / hop + 1)
         val c = Array(nF) { DoubleArray(12) }; val b = Array(nF) { DoubleArray(12) }; val e = DoubleArray(nF)
         val re = DoubleArray(n); val im = DoubleArray(n); val ns = DoubleArray(nn)
+        val nnA = DoubleArray(nn); val nnD = DoubleArray(nn); val nnR = DoubleArray(nn)
         for (f in 0 until nF) {
             val o = f * hop; var en = 0.0
             for (i in 0 until n) { val v = if (o + i < x.size) x[o + i].toDouble() else 0.0; re[i] = v * win[i]; im[i] = 0.0; en += v * v }
             e[f] = sqrt(en / n); fft(re, im); ns.fill(0.0)
             for (j in mk.indices) { val k = mk[j]; ns[mn[j]] += mw[j] * hypot(re[k], im[k]) }
-            for (q in 0 until 32) { val v = ns[q]; if (v <= 0) continue; for ((h, a) in HS) { val m = q + h; if (m < nn) ns[m] = max(0.0, ns[m] - a * v) } }
+            nnls(ns, nn, nnA, nnD, nnR)
             for (q in 0 until nn) ns[q] = ln1p(10 * ns[q])
             for (q in 0 until nn) {
                 var s = 0.0; var cnt = 0
@@ -177,6 +181,44 @@ object SongAnalyzer {
             if (f % 300 == 0) prog(f.toFloat() / nF)
         }
         return Frames(c, b, e, hop.toDouble() / sr, n / 2.0 / sr)
+    }
+
+    /**
+     * Строй записи: средний (по кругу) сдвиг спектральных пиков от сетки полутонов A=440, в полутонах (−0.5..0.5).
+     * Песни часто записаны не точно в 440 Гц; без этой поправки ноты попадают между полутонами и аккорды путаются.
+     */
+    private fun estimateTuning(x: FloatArray, sr: Int): Double {
+        val n = 4096; val win = hann(n); val re = DoubleArray(n); val im = DoubleArray(n); val mag = DoubleArray(n / 2)
+        var cs = 0.0; var sn = 0.0
+        val step = max(n, (x.size - n) / 150)
+        var o = 0
+        while (o + n <= x.size) {
+            for (i in 0 until n) { re[i] = x[o + i] * win[i]; im[i] = 0.0 }
+            fft(re, im); var mx = 0.0
+            for (k in 0 until n / 2) { mag[k] = hypot(re[k], im[k]); if (mag[k] > mx) mx = mag[k] }
+            for (k in 2 until n / 2 - 1) {
+                val f0 = k.toDouble() * sr / n; if (f0 < 80 || f0 > 2000) continue
+                val a = mag[k - 1]; val b = mag[k]; val c = mag[k + 1]
+                if (b < a || b < c || b < mx * 0.05) continue
+                val la = ln(a + 1e-12); val lb = ln(b); val lc = ln(c + 1e-12); val den = la - 2 * lb + lc
+                val p = if (den < 0) 0.5 * (la - lc) / den else 0.0
+                val m = 69 + 12 * ln((k + p) * sr / n / 440) / ln(2.0); val d = m - m.roundToInt()
+                cs += b * cos(2 * PI * d); sn += b * sin(2 * PI * d)
+            }
+            o += step
+        }
+        return kotlin.math.atan2(sn, cs) / (2 * PI)
+    }
+
+    /** Активности нот: спектр раскладывается на гармонические профили нот (неотрицательно), обертоны убираются. */
+    private fun nnls(y: DoubleArray, nn: Int, a: DoubleArray, dty: DoubleArray, r: DoubleArray) {
+        for (j in 0 until nn) { var s = 0.0; for ((o, w) in HARM) { val m = j + o; if (m < nn) s += w * y[m] }; dty[j] = s; a[j] = y[j] }
+        repeat(25) {
+            r.fill(0.0)
+            for (j in 0 until nn) { val v = a[j]; if (v == 0.0) continue; for ((o, w) in HARM) { val m = j + o; if (m < nn) r[m] += w * v } }
+            for (j in 0 until nn) { var s = 0.0; for ((o, w) in HARM) { val m = j + o; if (m < nn) s += w * r[m] }; a[j] *= dty[j] / (s + 1e-12) }
+        }
+        for (j in 0 until nn) y[j] = a[j]
     }
 
     private fun onset(x: FloatArray, sr: Int, prog: (Float) -> Unit): Onset {

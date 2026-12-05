@@ -128,6 +128,10 @@ fun SongScreen(vm: AppViewModel) {
     var tab by remember { mutableIntStateOf(0) }
     var settings by remember { mutableStateOf(false) }
     var kindFor by remember { mutableIntStateOf(-1) }
+    var chordSheet by remember { mutableStateOf<Chord?>(null) }
+    // экран не гаснет во время воспроизведения
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(playing) { view.keepScreenOn = playing; onDispose { view.keepScreenOn = false } }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // шапка
@@ -141,29 +145,28 @@ fun SongScreen(vm: AppViewModel) {
         val cur = opts.show(seg.chord)
         val next = opts.show(a.segments.drop(curSeg + 1).firstOrNull { it.chord != null }?.chord)
         val sec = secOf[curBar]
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(118.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // крупно текущий аккорд, рядом следующий; аппликатура — по нажатию. Размеры фиксированы, ничего не прыгает.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(104.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
+                    .clickable(enabled = cur != null) { chordSheet = cur }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.Center,
             ) {
-                Box(Modifier.width(76.dp)) { (cur?.let(::shape) ?: IntArray(6) { -1 }).let { ChordDiagram(it, Modifier.fillMaxWidth()) } }
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text(cur?.name ?: "—", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 46.sp, maxLines = 1, softWrap = false)
-                    Row(Modifier.padding(top = 6.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(labels[sec], color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                            modifier = Modifier.clip(CircleShape).background(song.kinds[sec].color()).padding(horizontal = 9.dp, vertical = 2.dp))
-                        Spacer(Modifier.width(8.dp))
-                        repeat(4) { i -> Box(Modifier.padding(end = 5.dp).size(9.dp).clip(CircleShape).background(if (i == beat) Accent else MaterialTheme.colorScheme.outlineVariant)) }
-                    }
+                Text(cur?.name ?: "—", fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 50.sp, maxLines = 1, softWrap = false)
+                Row(Modifier.padding(top = 6.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(labels[sec], color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        modifier = Modifier.clip(CircleShape).background(song.kinds[sec].color()).padding(horizontal = 9.dp, vertical = 2.dp))
+                    Spacer(Modifier.width(8.dp))
+                    repeat(4) { i -> Box(Modifier.padding(end = 5.dp).size(9.dp).clip(CircleShape).background(if (i == beat) Accent else MaterialTheme.colorScheme.outlineVariant)) }
                 }
             }
             Column(
-                Modifier.width(92.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp),
+                Modifier.width(96.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(enabled = next != null) { chordSheet = next }.padding(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Text("дальше", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(next?.name ?: "—", fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Box(Modifier.width(46.dp)) { next?.let(::shape)?.let { ChordDiagram(it, Modifier.fillMaxWidth()) } }
+                Text("дальше", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(next?.name ?: "—", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
         // вкладки
@@ -261,6 +264,7 @@ fun SongScreen(vm: AppViewModel) {
     }
 
     if (settings) SettingsSheet(song, opts, vm::setOptions) { settings = false }
+    chordSheet?.let { com.chordtracker.ui.common.ChordSheet(it) { chordSheet = null } }
     if (kindFor >= 0) KindSheet(song.kinds[kindFor], { vm.setKind(kindFor, it); kindFor = -1 }) { kindFor = -1 }
 }
 

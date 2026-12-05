@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.chordtracker.engine.SectionKind
 
-val Accent = Color(0xFFFF6A4D)
+val Accent = Color(0xFFE8913A) // медь, как на эмблеме
 
 /** Цвета частей песни: одинаковые в светлой и тёмной теме. */
 fun SectionKind.color(): Color = when (this) {
@@ -26,19 +26,19 @@ fun SectionKind.color(): Color = when (this) {
 
 private val Dark = darkColorScheme(
     primary = Accent, onPrimary = Color.White,
-    background = Color(0xFF101214), onBackground = Color(0xFFEEF0F2),
-    surface = Color(0xFF191C20), onSurface = Color(0xFFEEF0F2),
-    surfaceVariant = Color(0xFF22262B), onSurfaceVariant = Color(0xFF8F96A0),
-    surfaceContainer = Color(0xFF191C20), surfaceContainerLow = Color(0xFF191C20), surfaceContainerHigh = Color(0xFF22262B),
-    outline = Color(0xFF3A4048), outlineVariant = Color(0xFF2A2F35),
+    background = Color(0xFF15110E), onBackground = Color(0xFFF3ECE4),
+    surface = Color(0xFF201A16), onSurface = Color(0xFFF3ECE4),
+    surfaceVariant = Color(0xFF2B241F), onSurfaceVariant = Color(0xFF9E9389),
+    surfaceContainer = Color(0xFF201A16), surfaceContainerLow = Color(0xFF201A16), surfaceContainerHigh = Color(0xFF2B241F),
+    outline = Color(0xFF4A3F37), outlineVariant = Color(0xFF342B25),
     secondary = Color(0xFF27B8A2), onSecondary = Color.White,
 )
 private val Light = lightColorScheme(
     primary = Accent, onPrimary = Color.White,
-    background = Color(0xFFF5F4F1), onBackground = Color(0xFF16181B),
-    surface = Color(0xFFFFFFFF), onSurface = Color(0xFF16181B),
-    surfaceVariant = Color(0xFFEEECE7), onSurfaceVariant = Color(0xFF6B7079),
-    surfaceContainer = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFEEECE7),
+    background = Color(0xFFF6F1EA), onBackground = Color(0xFF1C1612),
+    surface = Color(0xFFFFFCF8), onSurface = Color(0xFF1C1612),
+    surfaceVariant = Color(0xFFEFE7DC), onSurfaceVariant = Color(0xFF75695F),
+    surfaceContainer = Color(0xFFFFFCF8), surfaceContainerLow = Color(0xFFFFFCF8), surfaceContainerHigh = Color(0xFFEFE7DC),
     outline = Color(0xFFC9C5BC), outlineVariant = Color(0xFFE2DFD8),
     secondary = Color(0xFF27B8A2), onSecondary = Color.White,
 )

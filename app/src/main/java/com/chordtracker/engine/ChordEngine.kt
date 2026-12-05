@@ -40,8 +40,11 @@ object ChordEngine {
         v
     }
 
-    fun rank(chroma: DoubleArray, bass: Int): List<Pair<Chord, Double>> =
-        chords.map { c ->
+    /** Простой словарь для живого режима: мажор, минор, септаккорд. Меньше похожих вариантов — меньше скачков. */
+    val SIMPLE = setOf(ChordType.MAJ, ChordType.MIN, ChordType.DOM7)
+
+    fun rank(chroma: DoubleArray, bass: Int, types: Set<ChordType>? = null): List<Pair<Chord, Double>> =
+        chords.filter { types == null || it.type in types }.map { c ->
             val t = templates.getValue(c)
             var s = 0.0
             for (i in 0 until 12) s += t[i] * chroma[i]
@@ -64,25 +67,28 @@ class TrackState(
 )
 
 /**
- * Live smoothing for the microphone mode: exponential averaging of chroma,
- * faster reaction on a strum (onset), and a new chord is accepted only after
- * it wins two frames in a row (or one very confident frame right after a strum).
- * Feed one frame every ~100 ms.
+ * Сглаживание для живого режима. Показывается один аккорд, и он меняется только когда новый
+ * уверенно побеждает: 3 кадра подряд (~300 мс), или 2 кадра сразу после удара по струнам с явным
+ * отрывом от второго места. Неуверенные кадры и тишина не меняют показанный аккорд.
+ * Словарь по умолчанию — мажор, минор, септаккорд (редкие типы чаще всего и путаются).
+ * Кадр подавать каждые ~100 мс.
  */
-class ChordTracker(private val gate: Double = 0.004) {
+class ChordTracker(private val gate: Double = 0.004, private val types: Set<ChordType>? = ChordEngine.SIMPLE) {
     private val ema = DoubleArray(12)
     private var level = 0.0
     private var bass = -1
     private var cand: Chord? = null
     private var count = 0
+    private var onsetRecent = 0
     var current: Chord? = null
         private set
 
-    fun reset() { ema.fill(0.0); level = 0.0; bass = -1; cand = null; count = 0; current = null }
+    fun reset() { ema.fill(0.0); level = 0.0; bass = -1; cand = null; count = 0; current = null; onsetRecent = 0 }
 
     fun push(f: Frame): TrackState {
         val onset = f.rms > level * 1.8 + gate
         level = level * 0.8 + f.rms * 0.2
+        if (onset) onsetRecent = 3 else if (onsetRecent > 0) onsetRecent--
         if (f.rms < gate) {
             cand = null; count = 0
             return TrackState(TrackStateKind.SILENCE, current, emptyList(), 0.0, ema.copyOf(), false)
@@ -90,15 +96,17 @@ class ChordTracker(private val gate: Double = 0.004) {
         val a = if (onset) 0.85 else 0.35
         for (i in 0 until 12) ema[i] = ema[i] * (1 - a) + f.chroma[i] * a
         if (f.bass >= 0) bass = f.bass
-        val ranked = ChordEngine.rank(ema, bass)
+        val ranked = ChordEngine.rank(ema, bass, types)
         val (best, score) = ranked[0]
-        if (score < ChordEngine.CONFIDENT)
+        val margin = score - (ranked.getOrNull(1)?.second ?: 0.0)
+        if (score < ChordEngine.CONFIDENT || margin < 0.015) {
             return TrackState(TrackStateKind.UNSURE, current, ranked, score, ema.copyOf(), false)
+        }
         val before = current
-        if (best == current) count = 0
+        if (best == current) { cand = null; count = 0 }
         else if (best == cand) {
             count++
-            if (count >= 2 || (score > 0.9 && onset)) { current = best; count = 0 }
+            if (count >= 3 || (count >= 2 && onsetRecent > 0 && margin > 0.05)) { current = best; cand = null; count = 0 }
         } else { cand = best; count = 1 }
         return TrackState(TrackStateKind.OK, current, ranked, score, ema.copyOf(), current != before)
     }

@@ -38,7 +38,11 @@ fun HomeScreen(
     var confirm by remember { mutableStateOf<SavedSong?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Text(buildAnnotatedString { append("Chord"); withStyle(SpanStyle(color = Accent)) { append("Scan") } }, style = MaterialTheme.typography.headlineLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.chordtracker.R.drawable.emblem), null, Modifier.size(56.dp))
+                Text(buildAnnotatedString { append("Chord"); withStyle(SpanStyle(color = Accent)) { append("Scan") } },
+                    style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 12.dp))
+            }
             Text(
                 "Аккорды песни по тактам, с куплетами и припевами. Работает без интернета, файл не покидает телефон.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
