@@ -43,6 +43,7 @@ import com.chordtracker.engine.ChordType
 import com.chordtracker.ui.common.ChordDiagram
 import com.chordtracker.engine.Fingerings
 import com.chordtracker.ui.common.Gloss
+import com.chordtracker.ui.common.BackPill
 import com.chordtracker.ui.common.GlossyRoundButton
 import com.chordtracker.ui.common.panel
 import com.chordtracker.ui.theme.chordColor
@@ -106,13 +107,7 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
         val onAir = ui.listening
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             // крупная кнопка «Назад», в неё легко попасть пальцем
-            Row(
-                Modifier.height(48.dp).panel(RoundedCornerShape(24.dp)).clickable(onClick = ::exit).padding(start = 10.dp, end = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, modifier = Modifier.size(24.dp))
-                Text("Назад", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-            }
+            BackPill(::exit)
             Spacer(Modifier.weight(1f))
             // индикатор состояния: красный перечёркнутый микрофон или зелёный пульсирующий
             val pulse = rememberInfiniteTransition(label = "pulse")

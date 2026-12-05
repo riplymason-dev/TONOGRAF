@@ -50,6 +50,7 @@ import com.chordtracker.engine.SectionKind
 import com.chordtracker.ui.AppViewModel
 import com.chordtracker.ui.ViewOptions
 import com.chordtracker.ui.common.Gloss
+import com.chordtracker.ui.common.BackPill
 import com.chordtracker.ui.common.GlossyRoundButton
 import com.chordtracker.ui.common.panel
 import com.chordtracker.ui.common.ChordDiagram
@@ -141,9 +142,10 @@ fun SongScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // шапка
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = vm::goHome) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
-            Text(song.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackPill(vm::goHome)
+            Text(song.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 12.dp))
             IconButton(onClick = { settings = true }) { Icon(Icons.Filled.Tune, "Настройки") }
         }
         // сейчас / дальше

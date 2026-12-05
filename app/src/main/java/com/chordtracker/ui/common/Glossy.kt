@@ -8,6 +8,9 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -80,5 +83,23 @@ fun GlossyRoundButton(
             Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * (if (label != null) 0.3f else 0.42f)))
             if (label != null) Text(label, color = Color.White, fontSize = (size.value * 0.13f).sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         }
+    }
+}
+
+/** Крупная контрастная кнопка «Назад»: латунная обводка и подпись, хорошо видна на тёмном фоне. */
+@Composable
+fun BackPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val brass = Color(0xFFE0A84E)
+    androidx.compose.foundation.layout.Row(
+        modifier.height(48.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+            .background(Color(0xFF2A2318))
+            .border(2.dp, brass, androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+            .clickable(role = Role.Button, onClickLabel = "Назад", onClick = onClick)
+            .padding(start = 12.dp, end = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, null, tint = brass, modifier = Modifier.size(24.dp))
+        Text("Назад", color = brass, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
     }
 }
