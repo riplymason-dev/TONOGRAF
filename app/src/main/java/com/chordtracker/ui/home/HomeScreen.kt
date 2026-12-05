@@ -49,7 +49,7 @@ fun HomeScreen(
             )
         }
         item { BigAction(Icons.Filled.Add, "Открыть песню", "MP3, M4A, WAV, OGG, FLAC", Accent, onOpenFile) }
-        item { BigAction(Icons.Filled.Mic, "Микрофон", "Сыграйте сами: аккорды и такты сохранятся", Color(0xFFD93025), onLive) }
+        item { BigAction(Icons.Filled.Mic, "Микрофон", "Сыграйте сами: аккорды и такты сохранятся", Color(0xFF2EA84A), onLive) }
         item {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onDemo).padding(horizontal = 16.dp, vertical = 14.dp),
