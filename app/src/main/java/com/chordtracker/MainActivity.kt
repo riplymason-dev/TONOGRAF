@@ -73,8 +73,16 @@ class MainActivity : ComponentActivity() {
                 }
                 // заставка: картинка пользователя на весь экран, плавно исчезает
                 AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(500))) {
-                    Image(painterResource(R.drawable.splash), "ChordScan", contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().background(Color(0xFF0C0B0A)).clickable { splash = false })
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF2E2924), Color(0xFF0C0B0A))))
+                            .clickable { splash = false },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // эмблема с отступами от краёв на любом экране
+                        Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth(0.72f).widthIn(max = 420.dp).aspectRatio(1f))
+                    }
                 }
             }
         }

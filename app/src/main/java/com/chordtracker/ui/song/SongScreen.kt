@@ -151,30 +151,6 @@ fun SongScreen(vm: AppViewModel) {
         val cur = opts.show(seg.chord)
         val next = opts.show(a.segments.drop(curSeg + 1).firstOrNull { it.chord != null }?.chord)
         val sec = secOf[curBar]
-        // крупно текущий аккорд, рядом следующий; аппликатура — по нажатию. Размеры фиксированы, ничего не прыгает.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(104.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(
-                Modifier.weight(1f).fillMaxHeight().panel(RoundedCornerShape(20.dp))
-                    .clickable(enabled = cur != null) { chordSheet = cur }.padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(cur?.name ?: "—", fontSize = 48.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 50.sp, maxLines = 1, softWrap = false)
-                Row(Modifier.padding(top = 6.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(labels[sec], color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
-                        modifier = Modifier.clip(CircleShape).background(song.kinds[sec].color()).padding(horizontal = 9.dp, vertical = 2.dp))
-                    Spacer(Modifier.width(8.dp))
-                    repeat(4) { i -> Box(Modifier.padding(end = 5.dp).size(9.dp).clip(CircleShape).background(if (i == beat) Accent else MaterialTheme.colorScheme.outlineVariant)) }
-                }
-            }
-            Column(
-                Modifier.width(96.dp).fillMaxHeight().panel(RoundedCornerShape(20.dp))
-                    .clickable(enabled = next != null) { chordSheet = next }.padding(6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Text("дальше", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(next?.name ?: "—", fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-            }
-        }
         // вкладки
         Row(Modifier.padding(horizontal = 14.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp)) {
             listOf("Такты", "Аппликатуры").forEachIndexed { i, t ->
@@ -266,7 +242,25 @@ fun SongScreen(vm: AppViewModel) {
                 }
             }
         }
-        PlayerBar(song, posState, playing, opts, vm, secOf, curBar)
+        PlayerBar(song, posState, playing, opts, vm, secOf, curBar) {
+            // аккорд под курсором: нажатие на такт переводит сюда, аппликатура рядом; размеры фиксированы
+            Row(Modifier.fillMaxWidth().height(84.dp).padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val fr = cur?.let { shape(it) }
+                Box(Modifier.width(62.dp).fillMaxHeight().clickable(enabled = fr != null) { cur?.let { vm.nextVariant(it.name) } }, contentAlignment = Alignment.Center) {
+                    if (fr != null) ChordDiagram(fr, Modifier.fillMaxHeight())
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(cur?.name ?: "—", fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    Text("${labels[sec]} · такт ${curBar + 1}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+                Column(Modifier.width(76.dp), horizontalAlignment = Alignment.End) {
+                    Text("дальше", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(next?.name ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false,
+                        color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
     }
 
     if (settings) SettingsSheet(song, opts, vm::setOptions) { settings = false }
@@ -311,7 +305,7 @@ private fun BarCell(cells: List<Cell>, current: Boolean, progress: () -> Float, 
 }
 
 @Composable
-private fun PlayerBar(song: SavedSong, pos: State<Double>, playing: Boolean, opts: ViewOptions, vm: AppViewModel, secOf: IntArray, curBar: Int) {
+private fun PlayerBar(song: SavedSong, pos: State<Double>, playing: Boolean, opts: ViewOptions, vm: AppViewModel, secOf: IntArray, curBar: Int, top: @Composable () -> Unit) {
     val a = song.analysis
     var drag by remember { mutableStateOf<Float?>(null) }
     val ink = MaterialTheme.colorScheme.onSurface
@@ -319,6 +313,7 @@ private fun PlayerBar(song: SavedSong, pos: State<Double>, playing: Boolean, opt
         Modifier.fillMaxWidth().panel(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
+        top()
         val kinds = song.kinds
         Canvas(
             Modifier.fillMaxWidth().height(30.dp)

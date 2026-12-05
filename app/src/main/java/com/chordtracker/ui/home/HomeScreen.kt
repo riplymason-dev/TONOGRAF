@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.outlined.Delete
@@ -43,8 +44,14 @@ fun HomeScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.chordtracker.R.drawable.emblem), null, Modifier.size(56.dp))
-                Text(buildAnnotatedString { append("Chord"); withStyle(SpanStyle(color = Accent)) { append("Scan") } },
-                    style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 12.dp))
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color(0xFFF4EFE8))) { append("Chord") }
+                    withStyle(SpanStyle(color = Accent)) { append("Scan") }
+                }, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+                IconButton(onClick = { act?.finishAndRemoveTask() }) {
+                    Icon(Icons.AutoMirrored.Filled.ExitToApp, "Выйти", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             Text(
                 "Аккорды песни по тактам, с куплетами и припевами. Работает без интернета, файл не покидает телефон.",
