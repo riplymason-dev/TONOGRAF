@@ -14,12 +14,21 @@ android {
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "0.2." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
     }
+    // Постоянный ключ из репозитория (отладочного типа, стандартные пароли android):
+    // все сборки подписаны одинаково, новая версия ставится поверх старой.
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("chordscan-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Пока подписываем отладочным ключом, чтобы APK можно было поставить на телефон
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fixed")
         }
     }
     compileOptions {
