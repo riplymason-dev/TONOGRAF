@@ -89,7 +89,7 @@ fun LiveScreen(modifier: Modifier = Modifier) {
         Text("Сыграно", color = muted, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp))
         val last = ui.history.takeLast(12)
         val rows = (last.size + 3) / 4
-        Column(Modifier.fillMaxWidth().height(3 * 44.dp + 2 * 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.fillMaxWidth().height(138.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             for (r in maxOf(0, rows - 3) until rows) {
                 Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     for (k in 0 until 4) {
