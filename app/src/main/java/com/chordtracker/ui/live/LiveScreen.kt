@@ -12,7 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -39,10 +40,12 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Режим «Слушаю». Микрофон включается сам при открытии экрана и выключается при выходе — кнопок пауза/стоп нет.
- * Один крупный аккорд, сетка сыгранных аккордов и одна кнопка «Сохранить»: запись звука сохраняется
- * в «Мои песни» и разбирается по тактам, как обычная песня. Все блоки фиксированного размера.
+ * Экран «Микрофон». Кнопка ON AIR начинает запись, «Стоп» заканчивает её: запись сразу сохраняется
+ * в «Мои песни» и раскладывается по тактам, как обычная песня. Во время записи крупно виден текущий аккорд
+ * и сетка сыгранных. Все блоки фиксированного размера, экран не прокручивается и не прыгает.
  */
+private val OnAirRed = Color(0xFFD93025)
+
 @Composable
 fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, sampleRate: Int) -> Unit) {
     val ctx = LocalContext.current
@@ -62,7 +65,6 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
     DisposableEffect(owner) {
         val obs = LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_STOP) listener.stop()
-            if (e == Lifecycle.Event.ON_START && !denied) startIfAllowed()
         }
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs); listener.stop() }
@@ -71,23 +73,35 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
     val view = LocalView.current
     DisposableEffect(ui.listening) { view.keepScreenOn = ui.listening; onDispose { view.keepScreenOn = false } }
 
-    val hasRecording = ui.history.isNotEmpty() && seconds >= 3
+    val hasRecording = seconds >= 3
     fun save() {
         val name = "Запись " + SimpleDateFormat("d MMM, HH:mm", Locale("ru")).format(Date())
         listener.stop()
         onSave(name, listener.takeRecording(), 22050)
     }
+    fun stop() { if (hasRecording) save() else { listener.stop(); listener.takeRecording() } }
     fun exit() { if (hasRecording) askSave = true else onBack() }
     BackHandler(onBack = ::exit)
 
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-        // шапка: назад + статус, фиксированная высота
-        Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+        // шапка: назад, табличка ON AIR и таймер; фиксированная высота
+        val onAir = ui.listening
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = ::exit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
-            Text("Слушаю", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            Box(Modifier.size(10.dp).clip(CircleShape).background(if (ui.listening && ui.sound) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
-            Text("%d:%02d".format(seconds / 60, seconds % 60), color = muted, fontSize = 14.sp, modifier = Modifier.width(52.dp), textAlign = TextAlign.End)
+            Text("Микрофон", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp))
+                    .background(if (onAir) OnAirRed else MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Mic, null, tint = if (onAir) Color.White else muted, modifier = Modifier.size(16.dp))
+                Text("ON AIR", color = if (onAir) Color.White else muted, fontSize = 14.sp, fontWeight = FontWeight.Black,
+                    letterSpacing = 1.sp, modifier = Modifier.padding(start = 6.dp))
+            }
+            Text("%d:%02d".format(seconds / 60, seconds % 60), color = if (onAir) MaterialTheme.colorScheme.onSurface else muted,
+                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp), textAlign = TextAlign.End)
         }
         // аккорд: фиксированная область
         Box(
@@ -98,7 +112,7 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
             Text(ui.chord?.name ?: "—", fontSize = 104.sp, lineHeight = 108.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
                 color = if (ui.chord == null) muted else MaterialTheme.colorScheme.onSurface)
             Text(
-                when { ui.error != null -> ui.error!!; denied -> "Нужен доступ к микрофону"; ui.chord != null -> "Нажмите на аккорд, чтобы увидеть аппликатуру"; else -> "Играйте, я слушаю" },
+                when { ui.error != null -> ui.error!!; denied -> "Нужен доступ к микрофону"; ui.chord != null -> "Нажмите на аккорд, чтобы увидеть аппликатуру"; onAir -> "Играйте"; else -> "Нажмите ON AIR и играйте" },
                 color = muted, fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 1,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
             )
@@ -124,10 +138,21 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
             }
         }
         Spacer(Modifier.height(12.dp))
-        Button(onClick = ::save, enabled = hasRecording, modifier = Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(18.dp)) {
-            Icon(Icons.Filled.Save, null)
-            Text("Сохранить в «Мои песни»", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+        if (!onAir) Button(
+            onClick = ::startIfAllowed, modifier = Modifier.fillMaxWidth().height(64.dp), shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = OnAirRed, contentColor = Color.White),
+        ) {
+            Icon(Icons.Filled.Mic, null, modifier = Modifier.size(26.dp))
+            Text("ON AIR", fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.padding(start = 10.dp))
+        } else Button(
+            onClick = ::stop, modifier = Modifier.fillMaxWidth().height(64.dp), shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Icon(Icons.Filled.Stop, null, modifier = Modifier.size(26.dp))
+            Text("Стоп", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
         }
+        Text("После «Стоп» запись сохранится в «Мои песни» и разложится по тактам.", color = muted, fontSize = 12.sp,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(18.dp))
     }
     sheet?.let { ChordSheet(it) { sheet = null } }
     if (askSave) AlertDialog(
