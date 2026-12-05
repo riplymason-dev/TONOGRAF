@@ -49,7 +49,7 @@ fun HomeScreen(
                     withStyle(SpanStyle(color = Accent)) { append("Scan") }
                 }, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 12.dp).weight(1f))
                 val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
-                IconButton(onClick = { act?.finishAndRemoveTask() }) {
+                IconButton(onClick = { act?.finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()) }) {
                     Icon(Icons.AutoMirrored.Filled.ExitToApp, "Выйти", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -57,6 +57,7 @@ fun HomeScreen(
                 "Аккорды песни по тактам, с куплетами и припевами. Работает без интернета, файл не покидает телефон.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
             )
+            Text("Версия ${com.chordtracker.BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item { BigAction(Icons.Filled.Add, "Открыть песню", "MP3, M4A, WAV, OGG, FLAC", Gloss.Brass, Gloss.BrassDark, onOpenFile) }
         item { BigAction(Icons.Filled.Mic, "Микрофон", "Сыграйте сами: аккорды и такты сохранятся", Gloss.Green, Gloss.GreenDark, onLive) }
