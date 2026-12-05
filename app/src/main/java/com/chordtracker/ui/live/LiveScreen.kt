@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,11 +40,16 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Palette: rosewood night, bone ink, nickel frets, pick-red accent (same as the web prototype)
-object LiveColors {
-    val bg = Color(0xFF1B120F); val panel = Color(0xFF271A15); val panel2 = Color(0xFF33231C)
-    val ink = Color(0xFFF5EAD8); val muted = Color(0xFFBFAE98); val accent = Color(0xFFFF5B3A)
-    val nickel = Color(0xFFCFC6BA); val line = Color(0xFF4A372D)
+// Colours come from the app theme (ChordScanTheme), so this screen matches the rest of the app
+private object LiveColors {
+    val bg: Color @Composable get() = MaterialTheme.colorScheme.background
+    val panel: Color @Composable get() = MaterialTheme.colorScheme.surface
+    val panel2: Color @Composable get() = MaterialTheme.colorScheme.surfaceVariant
+    val ink: Color @Composable get() = MaterialTheme.colorScheme.onBackground
+    val muted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent: Color @Composable get() = MaterialTheme.colorScheme.primary
+    val onAccent: Color @Composable get() = MaterialTheme.colorScheme.onPrimary
+    val nickel: Color @Composable get() = MaterialTheme.colorScheme.outline
 }
 
 /** Microphone mode: listens to the guitar and shows the chord and its fingering live. */
@@ -103,7 +109,7 @@ fun LiveScreen(modifier: Modifier = Modifier) {
             }
             ChromaRing(ui.chroma, chord, Modifier.size(120.dp))
         }
-        Column(Modifier.clip(RoundedCornerShape(20.dp)).background(LiveColors.panel2).padding(10.dp)) {
+        Column(Modifier.clip(RoundedCornerShape(20.dp)).background(LiveColors.panel).padding(10.dp)) {
             ChordDiagram(voicings.getOrNull(vi), Modifier.fillMaxWidth().aspectRatio(1.2f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { if (voicings.isNotEmpty()) vi = (vi - 1 + voicings.size) % voicings.size }) { Text("‹") }
@@ -137,7 +143,7 @@ fun LiveScreen(modifier: Modifier = Modifier) {
         }
         Button(
             onClick = ::toggle, modifier = Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = LiveColors.accent, contentColor = LiveColors.bg)
+            colors = ButtonDefaults.buttonColors(containerColor = LiveColors.accent, contentColor = LiveColors.onAccent)
         ) { Text(if (ui.listening) "Остановить" else "Слушать микрофон", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
         val msg = when {
             denied -> "Без доступа к микрофону режим не работает. Разрешите его в настройках приложения."
@@ -169,6 +175,7 @@ private fun Chip(text: String) =
 @Composable
 fun ChromaRing(chroma: DoubleArray, chord: Chord?, modifier: Modifier = Modifier) {
     val tones = chord?.pitchClasses ?: emptySet()
+    val accent = LiveColors.accent; val nickel = LiveColors.nickel; val inkArgb = LiveColors.ink.toArgb()
     Canvas(modifier) {
         val c = center; val r0 = size.minDimension * 0.2f; val span = size.minDimension * 0.25f
         for (i in 0 until 12) {
@@ -177,14 +184,14 @@ fun ChromaRing(chroma: DoubleArray, chord: Chord?, modifier: Modifier = Modifier
             val r1 = r0 + 3 + v * span
             val on = i in tones
             drawLine(
-                if (on) LiveColors.accent else LiveColors.nickel.copy(alpha = 0.25f + v * 0.5f),
+                if (on) accent else nickel.copy(alpha = 0.25f + v * 0.5f),
                 Offset(c.x + r0 * cos(a), c.y + r0 * sin(a)), Offset(c.x + r1 * cos(a), c.y + r1 * sin(a)),
                 strokeWidth = size.minDimension * 0.11f
             )
         }
         chord?.let {
             val p = android.graphics.Paint().apply {
-                color = android.graphics.Color.rgb(245, 234, 216); textSize = size.minDimension * 0.15f
+                color = inkArgb; textSize = size.minDimension * 0.15f
                 textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true; isAntiAlias = true
             }
             drawContext.canvas.nativeCanvas.drawText(ChordEngine.NOTES[it.root], c.x, c.y + p.textSize * 0.35f, p)
@@ -195,6 +202,8 @@ fun ChromaRing(chroma: DoubleArray, chord: Chord?, modifier: Modifier = Modifier
 /** Classic vertical chord box: 6 strings, 5 frets, open/muted marks on top, note names below. */
 @Composable
 fun ChordDiagram(f: Fingering?, modifier: Modifier = Modifier) {
+    val accent = LiveColors.accent; val nickel = LiveColors.nickel; val ink = LiveColors.ink
+    val mutedArgb = LiveColors.muted.toArgb()
     Canvas(modifier) {
         if (f == null) return@Canvas
         val left = size.width * 0.15f; val top = size.height * 0.16f
@@ -202,28 +211,28 @@ fun ChordDiagram(f: Fingering?, modifier: Modifier = Modifier) {
         val sx = w / 5; val sy = h / 5
         val base = f.baseFret
         val txt = android.graphics.Paint().apply { isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER; textSize = sy * 0.42f }
-        drawRect(LiveColors.nickel, Offset(left - 1, top - (if (base == 1) 7f else 2f)), Size(w + 2, if (base == 1) 7f else 2f))
-        for (i in 1..5) drawLine(LiveColors.nickel.copy(alpha = .55f), Offset(left, top + i * sy), Offset(left + w, top + i * sy), 2f)
-        for (i in 0 until 6) drawLine(LiveColors.nickel, Offset(left + i * sx, top), Offset(left + i * sx, top + h), 2.6f - i * 0.3f)
+        drawRect(nickel, Offset(left - 1, top - (if (base == 1) 7f else 2f)), Size(w + 2, if (base == 1) 7f else 2f))
+        for (i in 1..5) drawLine(nickel.copy(alpha = .55f), Offset(left, top + i * sy), Offset(left + w, top + i * sy), 2f)
+        for (i in 0 until 6) drawLine(nickel, Offset(left + i * sx, top), Offset(left + i * sx, top + h), 2.6f - i * 0.3f)
         if (base > 1) {
-            txt.color = android.graphics.Color.rgb(191, 174, 152); txt.textAlign = android.graphics.Paint.Align.RIGHT
+            txt.color = mutedArgb; txt.textAlign = android.graphics.Paint.Align.RIGHT
             drawContext.canvas.nativeCanvas.drawText("$base", left - 14, top + sy * 0.65f, txt)
             txt.textAlign = android.graphics.Paint.Align.CENTER
         }
         val dot = sy * 0.3f
         f.barre?.let { (fret, a, b) ->
             val y = top + (fret - base + 0.5f) * sy
-            drawRoundRect(LiveColors.accent, Offset(left + a * sx - dot, y - dot), Size((b - a) * sx + 2 * dot, 2 * dot), CornerRadius(dot, dot))
+            drawRoundRect(accent, Offset(left + a * sx - dot, y - dot), Size((b - a) * sx + 2 * dot, 2 * dot), CornerRadius(dot, dot))
         }
         val names = Fingerings.noteNames(f)
         f.frets.forEachIndexed { i, x ->
             val cx = left + i * sx
             when {
-                x < 0 -> { txt.color = android.graphics.Color.rgb(191, 174, 152); drawContext.canvas.nativeCanvas.drawText("×", cx, top - 16, txt) }
-                x == 0 -> drawCircle(LiveColors.ink, dot * 0.55f, Offset(cx, top - 22), style = Stroke(2.5f))
-                else -> drawCircle(LiveColors.accent, dot, Offset(cx, top + (x - base + 0.5f) * sy))
+                x < 0 -> { txt.color = mutedArgb; drawContext.canvas.nativeCanvas.drawText("×", cx, top - 16, txt) }
+                x == 0 -> drawCircle(ink, dot * 0.55f, Offset(cx, top - 22), style = Stroke(2.5f))
+                else -> drawCircle(accent, dot, Offset(cx, top + (x - base + 0.5f) * sy))
             }
-            names[i]?.let { n -> txt.color = android.graphics.Color.rgb(191, 174, 152); drawContext.canvas.nativeCanvas.drawText(n, cx, top + h + sy * 0.6f, txt) }
+            names[i]?.let { n -> txt.color = mutedArgb; drawContext.canvas.nativeCanvas.drawText(n, cx, top + h + sy * 0.6f, txt) }
         }
     }
 }

@@ -1,0 +1,129 @@
+package com.chordtracker.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.chordtracker.data.SavedSong
+import com.chordtracker.ui.Busy
+import com.chordtracker.ui.song.fmt
+import com.chordtracker.ui.theme.Accent
+import com.chordtracker.ui.theme.color
+
+@Composable
+fun HomeScreen(
+    songs: List<SavedSong>, error: String?,
+    onOpenFile: () -> Unit, onLive: () -> Unit, onOpen: (SavedSong) -> Unit, onDelete: (SavedSong) -> Unit,
+) {
+    var confirm by remember { mutableStateOf<SavedSong?>(null) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Text(buildAnnotatedString { append("Chord"); withStyle(SpanStyle(color = Accent)) { append("Scan") } }, style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Аккорды песни по тактам, с куплетами и припевами. Работает без интернета, файл не покидает телефон.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+            )
+        }
+        item { BigAction(Icons.Filled.Add, "Открыть песню", "MP3, M4A, WAV, OGG, FLAC", Accent, onOpenFile) }
+        item { BigAction(Icons.Filled.Mic, "Слушать с микрофона", "Аккорд, который играете сейчас", Color(0xFF27B8A2), onLive) }
+        if (error != null) item { Text(error, color = Accent, fontWeight = FontWeight.SemiBold) }
+        item { Text("Мои песни", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp, start = 2.dp)) }
+        if (songs.isEmpty()) item {
+            Text("Здесь появятся разобранные песни. Они хранятся на телефоне и открываются без интернета.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+        }
+        items(songs, key = { it.id }) { s ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
+                    .clickable { onOpen(s) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(s.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${fmt(s.analysis.durationSec)} · ${s.analysis.bpm.toInt()} уд/мин · ${s.analysis.bars.size} тактов",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        s.analysis.sections.forEachIndexed { i, sec ->
+                            Box(Modifier.weight((sec.end - sec.start).coerceAtLeast(1).toFloat()).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(s.kinds[i].color()))
+                        }
+                    }
+                }
+                IconButton(onClick = { confirm = s }) { Icon(Icons.Outlined.Delete, "Удалить", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+    }
+    confirm?.let { s ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("Удалить «${s.name}»?") },
+            text = { Text("Песня и её разбор будут удалены с телефона.") },
+            confirmButton = { TextButton(onClick = { onDelete(s); confirm = null }) { Text("Удалить") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Отмена") } },
+        )
+    }
+}
+
+@Composable
+private fun BigAction(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(tint), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp))
+        }
+        Column(Modifier.padding(start = 14.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(sub, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Окно прогресса анализа с понятными шагами. */
+@Composable
+fun BusyDialog(b: Busy, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(b.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LinearProgressIndicator(progress = { b.progress }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape), trackColor = MaterialTheme.colorScheme.surfaceVariant)
+                listOf("Читаю звук", "Ищу ритм и такты", "Распознаю аккорды", "Нахожу куплеты и припевы").forEachIndexed { i, t ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                            when {
+                                i < b.step -> Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFF27B8A2)))
+                                i == b.step -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                                else -> Box(Modifier.size(14.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+                            }
+                        }
+                        Text(t, Modifier.padding(start = 10.dp), fontWeight = if (i == b.step) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (i <= b.step) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel) { Text("Отмена") } },
+    )
+}

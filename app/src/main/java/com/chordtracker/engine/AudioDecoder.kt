@@ -8,7 +8,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import java.nio.ByteOrder
 
-/** Декодирует аудиофайл (MP3, M4A, OGG, WAV, FLAC…) в моно PCM с частотой [FileAnalyzer.SAMPLE_RATE]. */
+/** Декодирует аудиофайл (MP3, M4A, OGG, WAV, FLAC…) в моно PCM с частотой [SongAnalyzer.SAMPLE_RATE]. */
 object AudioDecoder {
     class Result(val samples: FloatArray, val durationSec: Double)
 
@@ -76,7 +76,7 @@ object AudioDecoder {
             codec.stop(); codec.release(); ex.release()
         }
         val raw = mono.toArray()
-        return Result(FileAnalyzer.resample(raw, sr), raw.size.toDouble() / sr)
+        return Result(SongAnalyzer.resample(raw, sr), raw.size.toDouble() / sr)
     }
 
     private class FloatBuf(cap: Int) {
