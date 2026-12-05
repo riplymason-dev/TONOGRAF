@@ -16,13 +16,15 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest
       - name: Сборка
         run: |
+          VER=$(cat version.txt | tr -d '[:space:]')
+          echo "VER=$VER" >> "$GITHUB_ENV"
           ./gradlew --no-daemon :app:assembleRelease
           cp app/build/outputs/apk/release/*.apk chordscan.apk
-          cp chordscan.apk "chordscan-1.0.${{ github.run_number }}.apk"
+          cp chordscan.apk "chordscan-${VER}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: chordscan-apk
-          path: chordscan-1.0.*.apk
+          path: chordscan-*.apk
       # Каждая сборка из main публикуется в релиз «latest»: постоянная прямая ссылка на APK
       - name: Опубликовать релиз
         if: github.ref == 'refs/heads/main'
@@ -30,7 +32,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --cleanup-tag --yes || true
-          gh release create latest chordscan.apk "chordscan-1.0.${{ github.run_number }}.apk" \
-            --title "ChordScan 1.0.${{ github.run_number }}" \
-            --notes "Свежая сборка из main, коммит ${GITHUB_SHA::7}. Версия 1.0.${{ github.run_number }}. Скачайте chordscan.apk и откройте на телефоне." \
+          gh release create latest chordscan.apk "chordscan-${VER}.apk" \
+            --title "ChordScan ${VER}" \
+            --notes "Свежая сборка из main, коммит ${GITHUB_SHA::7}. Версия ${VER}. Скачайте chordscan.apk и откройте на телефоне." \
             --target "$GITHUB_SHA" --latest

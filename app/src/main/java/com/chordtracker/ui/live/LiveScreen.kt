@@ -48,7 +48,7 @@ import java.util.Locale
  * в «Мои песни» и раскладывается по тактам, как обычная песня. Во время записи крупно виден текущий аккорд
  * и сетка сыгранных. Все блоки фиксированного размера, экран не прокручивается и не прыгает.
  */
-private val OnAirRed = Color(0xFFD93025)
+private val OnAirGreen = Color(0xFF2E9D44)
 
 @Composable
 fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, sampleRate: Int) -> Unit) {
@@ -107,7 +107,7 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
             Spacer(Modifier.weight(1f))
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp))
-                    .background(if (onAir) OnAirRed else MaterialTheme.colorScheme.surfaceVariant)
+                    .background(if (onAir) OnAirGreen else MaterialTheme.colorScheme.surfaceVariant)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

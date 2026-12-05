@@ -12,7 +12,8 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // Версия для людей — в version.txt в корне (2.0, 2.1, …), меняется при каждом выпуске
+        versionName = rootProject.file("version.txt").readText().trim()
     }
     // Постоянный ключ из репозитория (отладочного типа, стандартные пароли android):
     // все сборки подписаны одинаково, новая версия ставится поверх старой.
