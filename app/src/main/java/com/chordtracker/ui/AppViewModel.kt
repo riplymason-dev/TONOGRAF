@@ -86,6 +86,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         analyzeInto(name) { file -> ctx.contentResolver.openInputStream(uri)!!.use { inp -> file.outputStream().use { inp.copyTo(it) } } }
     }
 
+    /** Запись с микрофона: сохраняется как песня (WAV) и разбирается по тактам. */
+    fun saveRecording(name: String, samples: ShortArray, sr: Int) = analyzeInto(name) { file ->
+        val n = samples.size
+        val bb = java.nio.ByteBuffer.allocate(44 + n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        bb.put("RIFF".toByteArray()).putInt(36 + n * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+            .putInt(sr).putInt(sr * 2).putShort(2).putShort(16).put("data".toByteArray()).putInt(n * 2)
+        for (v in samples) bb.putShort(v)
+        file.writeBytes(bb.array())
+    }
+
     /** Демо-песня, чтобы сразу увидеть такты и части без своего файла. */
     fun openDemo() = analyzeInto("Демо-песня") { file -> DemoSong.writeWav(file) }
 

@@ -62,12 +62,8 @@ class MainActivity : ComponentActivity() {
                             HomeScreen(songs, error, { picker.launch(arrayOf("audio/*", "video/*")) }, vm::openLive, vm::openDemo, vm::open, vm::delete)
                         }
                         Screen.SONG -> { BackHandler(onBack = vm::goHome); SongScreen(vm) }
-                        Screen.LIVE -> {
-                            BackHandler(onBack = vm::goHome)
-                            Column(Modifier.navigationBarsPadding()) {
-                                IconButton(onClick = vm::goHome, modifier = Modifier.padding(4.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
-                                Box(Modifier.weight(1f)) { LiveScreen() }
-                            }
+                        Screen.LIVE -> Box(Modifier.navigationBarsPadding()) {
+                            LiveScreen(onBack = vm::goHome, onSave = vm::saveRecording)
                         }
                     }
                     busy?.let { BusyDialog(it, vm::cancelAnalysis) }

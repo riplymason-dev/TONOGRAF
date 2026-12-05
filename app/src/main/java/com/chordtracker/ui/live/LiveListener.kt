@@ -30,6 +30,27 @@ class LiveListener(private val scope: CoroutineScope) {
     val ui: StateFlow<LiveUi> = _ui.asStateFlow()
     private var job: Job? = null
 
+    // запись звука во время прослушивания (22 050 Гц, 16 бит), чтобы сохранить её как песню
+    private val recLock = Any()
+    private var rec = ShortArray(22050 * 60)
+    private var recLen = 0
+    private val maxRec = 22050 * 60 * 10
+
+    /** Секунд записано с последнего сброса. */
+    fun recordedSeconds(): Double = synchronized(recLock) { recLen / 22050.0 }
+
+    /** Забрать запись и начать новую. */
+    fun takeRecording(): ShortArray = synchronized(recLock) { val r = rec.copyOf(recLen); recLen = 0; _ui.value = _ui.value.copy(history = emptyList()); r }
+
+    private fun append(hop: FloatArray) = synchronized(recLock) {
+        var i = 0
+        while (i + 1 < hop.size && recLen < maxRec) {
+            if (recLen == rec.size) rec = rec.copyOf(minOf(maxRec, rec.size * 2))
+            rec[recLen++] = (((hop[i] + hop[i + 1]) * 0.5f).coerceIn(-1f, 1f) * 32767).toInt().toShort()
+            i += 2
+        }
+    }
+
     companion object {
         const val SR = 44100
         const val HOP = 4410
@@ -53,7 +74,7 @@ class LiveListener(private val scope: CoroutineScope) {
             val window = FloatArray(Chroma.FRAME)
             val hop = FloatArray(HOP)
             val t0 = System.currentTimeMillis()
-            _ui.value = LiveUi(listening = true)
+            _ui.value = _ui.value.copy(listening = true, error = null)
             rec.startRecording()
             try {
                 while (isActive) {
@@ -63,6 +84,7 @@ class LiveListener(private val scope: CoroutineScope) {
                         if (r < 0) throw IllegalStateException("AudioRecord error $r")
                         got += r
                     }
+                    append(hop)
                     // slide the window left by HOP and append the new samples
                     System.arraycopy(window, HOP, window, 0, Chroma.FRAME - HOP)
                     System.arraycopy(hop, 0, window, Chroma.FRAME - HOP, HOP)
