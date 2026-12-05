@@ -49,6 +49,9 @@ import com.chordtracker.engine.Fingerings
 import com.chordtracker.engine.SectionKind
 import com.chordtracker.ui.AppViewModel
 import com.chordtracker.ui.ViewOptions
+import com.chordtracker.ui.common.Gloss
+import com.chordtracker.ui.common.GlossyRoundButton
+import com.chordtracker.ui.common.panel
 import com.chordtracker.ui.common.ChordDiagram
 import com.chordtracker.ui.theme.Accent
 import com.chordtracker.ui.theme.color
@@ -151,7 +154,7 @@ fun SongScreen(vm: AppViewModel) {
         // крупно текущий аккорд, рядом следующий; аппликатура — по нажатию. Размеры фиксированы, ничего не прыгает.
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(104.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(
-                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface)
+                Modifier.weight(1f).fillMaxHeight().panel(RoundedCornerShape(20.dp))
                     .clickable(enabled = cur != null) { chordSheet = cur }.padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -164,7 +167,7 @@ fun SongScreen(vm: AppViewModel) {
                 }
             }
             Column(
-                Modifier.width(96.dp).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                Modifier.width(96.dp).fillMaxHeight().panel(RoundedCornerShape(20.dp))
                     .clickable(enabled = next != null) { chordSheet = next }.padding(6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
@@ -241,7 +244,7 @@ fun SongScreen(vm: AppViewModel) {
                 val targetVisible by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.any { it.index == itemOfBar[curBar] } } }
                 if (manual && !targetVisible) {
                     Button(onClick = { manual = false }, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onBackground, contentColor = MaterialTheme.colorScheme.background)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color(0xFF1A1208))) {
                         Text("К текущему такту")
                     }
                 }
@@ -313,7 +316,7 @@ private fun PlayerBar(song: SavedSong, pos: State<Double>, playing: Boolean, opt
     var drag by remember { mutableStateOf<Float?>(null) }
     val ink = MaterialTheme.colorScheme.onSurface
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(MaterialTheme.colorScheme.surface)
+        Modifier.fillMaxWidth().panel(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
         val kinds = song.kinds
@@ -348,9 +351,11 @@ private fun PlayerBar(song: SavedSong, pos: State<Double>, playing: Boolean, opt
                 val b = a.bars[curBar]
                 vm.seekBar(if (pos.value - b.start > 0.6) curBar else curBar - 1)
             }) { Icon(Icons.Filled.SkipPrevious, "Предыдущий такт") }
-            FilledIconButton(onClick = vm::toggle, modifier = Modifier.padding(horizontal = 10.dp).size(60.dp)) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Пауза" else "Играть", modifier = Modifier.size(30.dp))
-            }
+            GlossyRoundButton(
+                if (playing) Gloss.Red else Gloss.Green, if (playing) Gloss.RedDark else Gloss.GreenDark,
+                if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, if (playing) "Пауза" else "Играть",
+                vm::toggle, Modifier.padding(horizontal = 10.dp), size = 64.dp,
+            )
             IconButton(onClick = { vm.seekBar(curBar + 1) }) { Icon(Icons.Filled.SkipNext, "Следующий такт") }
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 TextButton(onClick = {

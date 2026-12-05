@@ -45,7 +45,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             ChordScanTheme {
@@ -71,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 // заставка: картинка пользователя на весь экран, плавно исчезает
                 AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(500))) {
                     Image(painterResource(R.drawable.splash), "ChordScan", contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().background(Color(0xFF1E120A)).clickable { splash = false })
+                        modifier = Modifier.fillMaxSize().background(Color(0xFF0C0B0A)).clickable { splash = false })
                 }
             }
         }

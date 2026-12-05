@@ -24,17 +24,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -44,6 +33,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.chordtracker.engine.Chord
 import com.chordtracker.engine.ChordType
 import com.chordtracker.ui.common.ChordSheet
+import com.chordtracker.ui.common.Gloss
+import com.chordtracker.ui.common.GlossyRoundButton
+import com.chordtracker.ui.common.panel
 import com.chordtracker.ui.theme.chordColor
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -56,48 +48,6 @@ import java.util.Locale
  * и сетка сыгранных. Все блоки фиксированного размера, экран не прокручивается и не прыгает.
  */
 private val OnAirRed = Color(0xFFD93025)
-private val StartGreen = Color(0xFF3CC254)
-private val StartGreenDark = Color(0xFF0B5A1E)
-private val StopRed = Color(0xFFF0433A)
-private val StopRedDark = Color(0xFF7E0C0C)
-
-/** Круглая объёмная кнопка: металлический ободок, глянцевая цветная середина, белые значок и подпись. */
-@Composable
-private fun GlossyRoundButton(
-    face: Color, faceDark: Color, icon: ImageVector, label: String, description: String, onClick: () -> Unit,
-    size: Dp = 132.dp,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        Modifier.size(size)
-            .shadow(if (pressed) 3.dp else 10.dp, CircleShape)
-            .clip(CircleShape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = description, onClick = onClick)
-            .drawBehind {
-                val r = this.size.minDimension / 2f
-                // металлический ободок
-                drawCircle(Brush.linearGradient(listOf(Color(0xFFF2F2F2), Color(0xFF8E8E8E), Color(0xFFDADADA), Color(0xFF5E5E5E)),
-                    start = Offset(0f, 0f), end = Offset(this.size.width, this.size.height)), r)
-                drawCircle(Brush.linearGradient(listOf(Color(0xFF6A6A6A), Color(0xFFE6E6E6)),
-                    start = Offset(0f, 0f), end = Offset(this.size.width, this.size.height)), r * 0.86f)
-                // цветная середина, при нажатии чуть темнее
-                val f = if (pressed) faceDark else face
-                drawCircle(Brush.radialGradient(listOf(f, lerp(f, faceDark, 0.55f), faceDark),
-                    center = Offset(center.x, center.y - r * 0.25f), radius = r * 0.95f), r * 0.80f)
-                // блик сверху
-                drawOval(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0f)),
-                    startY = center.y - r * 0.76f, endY = center.y),
-                    topLeft = Offset(center.x - r * 0.56f, center.y - r * 0.76f), size = Size(r * 1.12f, r * 0.72f))
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(size * 0.3f))
-            Text(label, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-        }
-    }
-}
 
 @Composable
 fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, sampleRate: Int) -> Unit) {
@@ -158,8 +108,8 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
         }
         // аккорд: фиксированная область
         Box(
-            Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp).clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surface).clickable(enabled = ui.chord != null) { sheet = ui.chord },
+            Modifier.fillMaxWidth().weight(1f).padding(vertical = 12.dp).panel(RoundedCornerShape(28.dp))
+               .clickable(enabled = ui.chord != null) { sheet = ui.chord },
             contentAlignment = Alignment.Center,
         ) {
             Text(ui.chord?.name ?: "—", fontSize = 104.sp, lineHeight = 108.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false,
@@ -193,10 +143,10 @@ fun LiveScreen(onBack: () -> Unit, onSave: (name: String, samples: ShortArray, s
         Spacer(Modifier.height(12.dp))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (!onAir) GlossyRoundButton(
-                face = StartGreen, faceDark = StartGreenDark, icon = Icons.Filled.Mic, label = "ON AIR",
+                face = Gloss.Green, faceDark = Gloss.GreenDark, icon = Icons.Filled.Mic, label = "ON AIR",
                 description = "Начать запись", onClick = ::startIfAllowed,
             ) else GlossyRoundButton(
-                face = StopRed, faceDark = StopRedDark, icon = Icons.Filled.Stop, label = "СТОП",
+                face = Gloss.Red, faceDark = Gloss.RedDark, icon = Icons.Filled.Stop, label = "СТОП",
                 description = "Остановить и сохранить", onClick = ::stop,
             )
         }

@@ -28,6 +28,9 @@ import com.chordtracker.data.SavedSong
 import com.chordtracker.ui.Busy
 import com.chordtracker.ui.song.fmt
 import com.chordtracker.ui.theme.Accent
+import com.chordtracker.ui.common.Gloss
+import com.chordtracker.ui.common.GlossyRoundButton
+import com.chordtracker.ui.common.panel
 import com.chordtracker.ui.theme.color
 
 @Composable
@@ -48,11 +51,11 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
             )
         }
-        item { BigAction(Icons.Filled.Add, "Открыть песню", "MP3, M4A, WAV, OGG, FLAC", Accent, onOpenFile) }
-        item { BigAction(Icons.Filled.Mic, "Микрофон", "Сыграйте сами: аккорды и такты сохранятся", Color(0xFF2EA84A), onLive) }
+        item { BigAction(Icons.Filled.Add, "Открыть песню", "MP3, M4A, WAV, OGG, FLAC", Gloss.Brass, Gloss.BrassDark, onOpenFile) }
+        item { BigAction(Icons.Filled.Mic, "Микрофон", "Сыграйте сами: аккорды и такты сохранятся", Gloss.Green, Gloss.GreenDark, onLive) }
         item {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onDemo).padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxWidth().panel(RoundedCornerShape(16.dp)).clickable(onClick = onDemo).padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Попробовать на демо-песне", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -67,7 +70,7 @@ fun HomeScreen(
         }
         items(songs, key = { it.id }) { s ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
+                Modifier.fillMaxWidth().panel(RoundedCornerShape(18.dp))
                     .clickable { onOpen(s) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -97,15 +100,13 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BigAction(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, tint: Color, onClick: () -> Unit) {
+private fun BigAction(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, face: Color, faceDark: Color, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(16.dp),
+        Modifier.fillMaxWidth().panel(RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(tint), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp))
-        }
-        Column(Modifier.padding(start = 14.dp)) {
+        GlossyRoundButton(face, faceDark, icon, null, title, onClick, size = 60.dp)
+        Column(Modifier.padding(start = 16.dp)) {
             Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(sub, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

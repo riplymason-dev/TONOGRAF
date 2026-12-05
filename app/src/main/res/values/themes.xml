@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="wood_dark">#FF1E120A</color>
+    <color name="bg_dark">#FF0C0B0A</color>
     <style name="Theme.ChordScan" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/wood_dark</item>
+        <item name="android:windowBackground">@color/bg_dark</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>

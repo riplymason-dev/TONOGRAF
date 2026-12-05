@@ -1,10 +1,8 @@
 package com.chordtracker.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -12,7 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.chordtracker.engine.SectionKind
 
-val Accent = Color(0xFFE8913A) // медь, как на эмблеме
+val Accent = Color(0xFFE0A84E) // латунь, как на эмблеме
 
 /** Цвета частей песни: одинаковые в светлой и тёмной теме. */
 fun SectionKind.color(): Color = when (this) {
@@ -33,22 +31,15 @@ fun chordColor(root: Int, minor: Boolean): Color {
     return Color.hsl((hue + 195f) % 360f, 0.62f, if (minor) 0.40f else 0.50f)
 }
 
+// Единая тёмная «графитовая» тема: в тон заставке, металлическим ободкам и латунной эмблеме.
 private val Dark = darkColorScheme(
-    primary = Accent, onPrimary = Color.White,
-    background = Color(0xFF15110E), onBackground = Color(0xFFF3ECE4),
-    surface = Color(0xFF201A16), onSurface = Color(0xFFF3ECE4),
-    surfaceVariant = Color(0xFF2B241F), onSurfaceVariant = Color(0xFF9E9389),
-    surfaceContainer = Color(0xFF201A16), surfaceContainerLow = Color(0xFF201A16), surfaceContainerHigh = Color(0xFF2B241F),
-    outline = Color(0xFF4A3F37), outlineVariant = Color(0xFF342B25),
-    secondary = Color(0xFF27B8A2), onSecondary = Color.White,
-)
-private val Light = lightColorScheme(
-    primary = Accent, onPrimary = Color.White,
-    background = Color(0xFFF6F1EA), onBackground = Color(0xFF1C1612),
-    surface = Color(0xFFFFFCF8), onSurface = Color(0xFF1C1612),
-    surfaceVariant = Color(0xFFEFE7DC), onSurfaceVariant = Color(0xFF75695F),
-    surfaceContainer = Color(0xFFFFFCF8), surfaceContainerLow = Color(0xFFFFFCF8), surfaceContainerHigh = Color(0xFFEFE7DC),
-    outline = Color(0xFFC9C5BC), outlineVariant = Color(0xFFE2DFD8),
+    primary = Accent, onPrimary = Color(0xFF1A1208),
+    background = Color(0xFF121110), onBackground = Color(0xFFF2EDE6),
+    surface = Color(0xFF1E1B18), onSurface = Color(0xFFF2EDE6),
+    surfaceVariant = Color(0xFF2A2622), onSurfaceVariant = Color(0xFFA39A90),
+    surfaceContainer = Color(0xFF1E1B18), surfaceContainerLow = Color(0xFF1E1B18), surfaceContainerHigh = Color(0xFF2A2622),
+    surfaceContainerHighest = Color(0xFF34302B),
+    outline = Color(0xFF4D4740), outlineVariant = Color(0xFF36312C),
     secondary = Color(0xFF27B8A2), onSecondary = Color.White,
 )
 
@@ -61,5 +52,5 @@ private val Type = Typography(
 
 @Composable
 fun ChordScanTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = Type, content = content)
+    MaterialTheme(colorScheme = Dark, typography = Type, content = content)
 }
