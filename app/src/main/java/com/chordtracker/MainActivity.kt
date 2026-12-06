@@ -121,7 +121,7 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        if (about) Spacer(Modifier.height(48.dp)) else Spacer(Modifier.weight(0.18f))
+        if (about) Spacer(Modifier.weight(1f)) else Spacer(Modifier.weight(0.18f))
         Image(painterResource(R.drawable.logo_tonograf), "ТОНОГРАФ", contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 460.dp).aspectRatio(1320f / 765f).graphicsLayer { alpha = logoAlpha })
         if (!about) {
@@ -131,14 +131,14 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
             Spacer(Modifier.weight(1f))
         }
         if (about) {
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(28.dp))
             Text(
                 "ТОНОГРАФ определяет аккорды песни и раскладывает их по тактам, с куплетами и припевами.\n" +
                     "Работает без сети интернет.",
                 color = Color(0xFFE9E2D8), fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
             )
             Text("Версия ${BuildConfig.VERSION_NAME}", color = Color(0xFFA39A90), fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(1.3f))
             Text("2026 © ARTEZ WEB Custom", color = Color(0xFFE0A84E), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(28.dp))
         }
