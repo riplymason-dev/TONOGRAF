@@ -122,8 +122,8 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
         verticalArrangement = Arrangement.Top,
     ) {
         if (about) Spacer(Modifier.height(48.dp)) else Spacer(Modifier.weight(0.18f))
-        Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxWidth(if (about) 0.72f else 0.756f).widthIn(max = 440.dp).aspectRatio(1f).graphicsLayer { alpha = logoAlpha })
+        Image(painterResource(R.drawable.logo_tonograf), "ТОНОГРАФ", contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = 460.dp).aspectRatio(1320f / 765f).graphicsLayer { alpha = logoAlpha })
         if (!about) {
             Text("Распознавание гитарных аккордов по звуку", color = Color(0xFFE9E2D8), fontSize = 18.sp, lineHeight = 25.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
@@ -133,7 +133,7 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
         if (about) {
             Spacer(Modifier.weight(1f))
             Text(
-                "ChordScan определяет аккорды песни и раскладывает их по тактам, с куплетами и припевами.\n" +
+                "ТОНОГРАФ определяет аккорды песни и раскладывает их по тактам, с куплетами и припевами.\n" +
                     "Работает без сети интернет.",
                 color = Color(0xFFE9E2D8), fontSize = 16.sp, lineHeight = 23.sp, textAlign = TextAlign.Center,
             )
@@ -145,14 +145,23 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
     }
 }
 
-/** Заставка: эмблема и надпись плавно появляются, затем плавный уход на главный экран. Касание пропускает. */
+/** Заставка: видео пользователя (без звука) на чёрном фоне, затем плавный уход на главный экран. Касание пропускает. */
 @Composable
 private fun IntroSplash(onDone: () -> Unit) {
-    val logo = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        logo.animateTo(1f, tween(900))
-        delay(1600)
-        onDone()
+    var finished by remember { mutableStateOf(false) }
+    fun done() { if (!finished) { finished = true; onDone() } }
+    LaunchedEffect(Unit) { delay(8000); done() } // страховка, если видео не запустится
+    Box(Modifier.fillMaxSize().background(Color.Black).clickable { done() }, contentAlignment = Alignment.Center) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { c ->
+                android.widget.VideoView(c).apply {
+                    setVideoURI(android.net.Uri.parse("android.resource://${c.packageName}/${R.raw.intro_video}"))
+                    setOnPreparedListener { mp -> mp.setVolume(0f, 0f); start() }
+                    setOnCompletionListener { done() }
+                    setOnErrorListener { _, _, _ -> done(); true }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
-    BrandScreen(about = false, logoAlpha = logo.value, onTap = onDone)
 }
