@@ -145,27 +145,14 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
     }
 }
 
-/**
- * Заставка: эмблема и надпись плавно появляются, через 0,5 с начинает звучать мелодия,
- * после неё плавный уход на главный экран. Касание пропускает заставку.
- */
+/** Заставка: эмблема и надпись плавно появляются, затем плавный уход на главный экран. Касание пропускает. */
 @Composable
 private fun IntroSplash(onDone: () -> Unit) {
-    val ctx = LocalContext.current
     val logo = remember { Animatable(0f) }
-    val player = remember { runCatching { android.media.MediaPlayer.create(ctx, R.raw.intro_melody) }.getOrNull() }
-    DisposableEffect(Unit) { onDispose { runCatching { player?.stop(); player?.release() } } }
-    LaunchedEffect(Unit) { logo.animateTo(1f, tween(900)) }
     LaunchedEffect(Unit) {
-        delay(500)
-        if (player == null) { delay(1500); onDone(); return@LaunchedEffect }
-        runCatching { player.start() }
-        delay(200)
-        while (runCatching { player.isPlaying }.getOrDefault(false)) delay(30)
+        logo.animateTo(1f, tween(900))
+        delay(1600)
         onDone()
     }
-    BrandScreen(about = false, logoAlpha = logo.value) {
-        runCatching { player?.pause() }
-        onDone()
-    }
+    BrandScreen(about = false, logoAlpha = logo.value, onTap = onDone)
 }
