@@ -3,7 +3,11 @@ package com.chordtracker.engine
 import kotlin.math.*
 
 /** One analysed audio frame: loudness, 12-bin chroma (unit length, index 0 = C) and bass pitch class (-1 if none). */
-class Frame(val rms: Double, val chroma: DoubleArray, val bass: Int)
+class Frame(val rms: Double, val chroma: DoubleArray, val bass: Int,
+            /** Доля звука, объяснимая одним голосом (основной тон + обертоны): речь и одиночная нота ≈ 1, аккорд заметно меньше. */
+            val mono: Double = 0.0,
+            /** Частоты сильных пиков — для проверки устойчивости высоты между кадрами. */
+            val peaks: DoubleArray = DoubleArray(0), val peakW: DoubleArray = DoubleArray(0))
 
 /**
  * Turns a window of mono PCM into a chromagram.
@@ -68,7 +72,22 @@ object Chroma {
         }
         val len = sqrt(chroma.sumOf { it * it })
         if (len > 0) for (i in 0 until 12) chroma[i] /= len
-        return Frame(rms, chroma, bass)
+        // одноголосость: сколько веса пиков объясняет один основной тон (один из сильных пиков ниже 500 Гц)
+        val order = pf.indices.sortedByDescending { pm[it] }.take(14)
+        val sf = DoubleArray(order.size) { pf[order[it]] }
+        val sw = DoubleArray(order.size) { sqrt(pm[order[it]] / mx) }
+        val total = sw.sum()
+        var mono = 0.0
+        if (total > 0) for (c in sf.indices) {
+            val f0 = sf[c]; if (f0 > 500 || f0 < 60) continue
+            var e = 0.0
+            for (k in sf.indices) {
+                val r = sf[k] / f0; val h = r.roundToInt()
+                if (h >= 1 && abs(1200 * ln(r / h) / ln(2.0)) < 30) e += sw[k]
+            }
+            if (e / total > mono) mono = e / total
+        }
+        return Frame(rms, chroma, bass, mono, sf, sw)
     }
 
     /** In-place iterative radix-2 FFT. */

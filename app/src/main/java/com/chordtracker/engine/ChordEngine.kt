@@ -1,6 +1,6 @@
 package com.chordtracker.engine
 
-import kotlin.math.sqrt
+import kotlin.math.*
 
 enum class ChordType(val suffix: String, val ru: String, val intervals: IntArray, val prior: Double) {
     MAJ("", "мажор", intArrayOf(0, 4, 7), 0.0),
@@ -88,6 +88,7 @@ class ChordTracker(private val gate: Double = 0.004, private val types: Set<Chor
     private var cand: Chord? = null
     private var count = 0
     private var onsetRecent = 0
+    private val past = ArrayDeque<Frame>()
     var current: Chord? = null
         private set
 
@@ -103,6 +104,13 @@ class ChordTracker(private val gate: Double = 0.004, private val types: Set<Chor
         if (f.rms < g) {
             cand = null; count = 0
             return TrackState(TrackStateKind.SILENCE, current, emptyList(), 0.0, ema.copyOf(), false)
+        }
+        // не аккорд: один голос (речь, пение, одиночная нота) или плавающая высота (речь скользит, струна стоит)
+        past.addLast(f); if (past.size > lag + 1) past.removeFirst()
+        val stable = if (past.size > lag) stability(f, past.first()) else 1.0
+        if (f.mono > MONO_MAX || stable < STABLE_MIN) {
+            cand = null; count = 0
+            return TrackState(TrackStateKind.UNSURE, current, emptyList(), 0.0, ema.copyOf(), false)
         }
         val a = if (onset) 0.85 else aSlow
         for (i in 0 until 12) ema[i] = ema[i] * (1 - a) + f.chroma[i] * a
@@ -122,5 +130,17 @@ class ChordTracker(private val gate: Double = 0.004, private val types: Set<Chor
         return TrackState(TrackStateKind.OK, current, ranked, score, ema.copyOf(), current != before)
     }
 
-    companion object { var CONF = 0.68 }
+    private val lag = maxOf(1, 100 / hopMs)
+
+    /** Доля веса пиков кадра, у которых есть пик той же высоты (±12 центов) 100 мс назад. */
+    private fun stability(f: Frame, old: Frame): Double {
+        var e = 0.0; var t = 0.0
+        for (i in f.peaks.indices) {
+            t += f.peakW[i]
+            if (old.peaks.any { abs(1200 * ln(it / f.peaks[i]) / ln(2.0)) < 12 }) e += f.peakW[i]
+        }
+        return if (t > 0) e / t else 0.0
+    }
+
+    companion object { var CONF = 0.68; var MONO_MAX = 0.65; var STABLE_MIN = 0.45 }
 }

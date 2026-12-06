@@ -30,7 +30,8 @@ fun SectionKind.color(): Color = when (this) {
  */
 fun chordColor(root: Int, minor: Boolean): Color {
     val hue = ((root * 7) % 12) * 30f
-    return Color.hsl((hue + 195f) % 360f, 0.62f, if (minor) 0.40f else 0.50f)
+    // приглушённые тона: различимы, но не режут глаз на тёмном фоне
+    return Color.hsl((hue + 195f) % 360f, 0.30f, if (minor) 0.33f else 0.40f)
 }
 
 // Единая тёмная «графитовая» тема: в тон заставке, металлическим ободкам и латунной эмблеме.
