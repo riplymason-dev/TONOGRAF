@@ -46,11 +46,10 @@ fun HomeScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 20.dp, 16.dp, 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.chordtracker.R.drawable.emblem), "О программе", Modifier.size(56.dp).clickable(onClick = onAbout))
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = Color(0xFFF4EFE8))) { append("Chord") }
                     withStyle(SpanStyle(color = Accent)) { append("Scan") }
-                }, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(start = 12.dp).weight(1f).clickable(onClick = onAbout))
+                }, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f).clickable(onClick = onAbout))
                 val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
                 IconButton(onClick = { act?.finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()) }) {
                     Icon(Icons.AutoMirrored.Filled.ExitToApp, "Выйти", tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
 
 /** Заставка и экран «О программе»: эмблема на тёмном фоне, для «О программе» ещё описание и авторство. */
 @Composable
-private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, blocks: Int = 0, onTap: () -> Unit) {
+private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit) {
     Column(
         Modifier.fillMaxSize()
             .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF2E2924), Color(0xFF0C0B0A))))
@@ -125,19 +125,9 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, blocks: Int = 0, 
         Image(painterResource(R.drawable.emblem), "ChordScan", contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxWidth(if (about) 0.72f else 0.756f).widthIn(max = 440.dp).aspectRatio(1f).graphicsLayer { alpha = logoAlpha })
         if (!about) {
-            // цветные блоки аккордов мелодии: место под них занято заранее, экран не сдвигается
-            Row(Modifier.padding(top = 28.dp).fillMaxWidth(0.86f).widthIn(max = 460.dp).height(46.dp)) {
-                IntroChords.forEachIndexed { i, (name, col) ->
-                    val a by animateFloatAsState(if (i < blocks) 1f else 0f, tween(160), label = "b$i")
-                    Box(Modifier.weight(1f).fillMaxHeight().graphicsLayer { alpha = a; scaleX = 0.85f + 0.15f * a; scaleY = 0.85f + 0.15f * a }
-                        .background(col), contentAlignment = Alignment.Center) {
-                        Text(name, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
             Text("Распознавание гитарных аккордов по звуку", color = Color(0xFFE9E2D8), fontSize = 18.sp, lineHeight = 25.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 18.dp).graphicsLayer { alpha = logoAlpha })
+                modifier = Modifier.padding(top = 20.dp).graphicsLayer { alpha = logoAlpha })
             Spacer(Modifier.weight(1f))
         }
         if (about) {
@@ -155,41 +145,26 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, blocks: Int = 0, 
     }
 }
 
-/** Аккорды мелодии заставки и их цвета. */
-private val IntroChords = listOf(
-    "Am" to Color(0xFF00A651), "G" to Color(0xFFE02B1D), "F" to Color(0xFF808080), "E" to Color(0xFF4A6BB5),
-)
-/** Моменты смены аккордов в intro_chords.mp3, мс (найдены по спектру и атакам звука). */
-private val IntroChangesMs = longArrayOf(100, 770, 1350, 1940)
-private const val INTRO_SOUND_MS = 3300L
-
 /**
- * Заставка: эмблема плавно появляется, затем звучит мелодия из четырёх аккордов,
- * и над надписью синхронно с каждой сменой появляется цветной блок. Потом плавный уход на главный экран.
- * Касание пропускает заставку.
+ * Заставка: эмблема и надпись плавно появляются, через 0,5 с начинает звучать мелодия,
+ * после неё плавный уход на главный экран. Касание пропускает заставку.
  */
 @Composable
 private fun IntroSplash(onDone: () -> Unit) {
     val ctx = LocalContext.current
     val logo = remember { Animatable(0f) }
-    var blocks by remember { mutableIntStateOf(0) }
-    val player = remember {
-        runCatching { android.media.MediaPlayer.create(ctx, R.raw.intro_chords) }.getOrNull()
-    }
+    val player = remember { runCatching { android.media.MediaPlayer.create(ctx, R.raw.intro_melody) }.getOrNull() }
     DisposableEffect(Unit) { onDispose { runCatching { player?.stop(); player?.release() } } }
+    LaunchedEffect(Unit) { logo.animateTo(1f, tween(900)) }
     LaunchedEffect(Unit) {
-        logo.animateTo(1f, tween(900))
+        delay(500)
         if (player == null) { delay(1500); onDone(); return@LaunchedEffect }
-        player.start()
-        // блоки по реальному положению воспроизведения, а не по таймеру: так они не расходятся со звуком
-        for ((i, at) in IntroChangesMs.withIndex()) {
-            while (runCatching { player.currentPosition.toLong() }.getOrDefault(at) < at) delay(10)
-            blocks = i + 1
-        }
-        while (runCatching { player.isPlaying && player.currentPosition < INTRO_SOUND_MS }.getOrDefault(false)) delay(20)
+        runCatching { player.start() }
+        delay(200)
+        while (runCatching { player.isPlaying }.getOrDefault(false)) delay(30)
         onDone()
     }
-    BrandScreen(about = false, logoAlpha = logo.value, blocks = blocks) {
+    BrandScreen(about = false, logoAlpha = logo.value) {
         runCatching { player?.pause() }
         onDone()
     }
