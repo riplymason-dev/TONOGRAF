@@ -145,7 +145,7 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
     }
 }
 
-/** Заставка: видео пользователя (без звука) на чёрном фоне, затем плавный уход на главный экран. Касание пропускает. */
+/** Заставка: видео пользователя со звуком на чёрном фоне, затем плавный уход на главный экран. Касание пропускает. */
 @Composable
 private fun IntroSplash(onDone: () -> Unit) {
     var finished by remember { mutableStateOf(false) }
@@ -156,7 +156,7 @@ private fun IntroSplash(onDone: () -> Unit) {
             factory = { c ->
                 android.widget.VideoView(c).apply {
                     setVideoURI(android.net.Uri.parse("android.resource://${c.packageName}/${R.raw.intro_video}"))
-                    setOnPreparedListener { mp -> mp.setVolume(0f, 0f); start() }
+                    setOnPreparedListener { start() }
                     setOnCompletionListener { done() }
                     setOnErrorListener { _, _, _ -> done(); true }
                 }
