@@ -48,7 +48,7 @@ fun HomeScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(buildAnnotatedString {
                     withStyle(SpanStyle(color = Accent)) { append("ТОНО") }
-                    withStyle(SpanStyle(color = Color(0xFFF4EFE8))) { append("ГРАФ") }
+                    withStyle(SpanStyle(brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFF5F5FA), Color(0xFF6E6E76))))) { append("ГРАФ") }
                 }, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f).clickable(onClick = onAbout))
                 val act = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
                 IconButton(onClick = { act?.finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()) }) {
