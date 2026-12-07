@@ -38,13 +38,15 @@ object Fingerings {
         ChordType.MAJ to arrayOf(0, 2, 2, 1, 0, 0), ChordType.MIN to arrayOf(0, 2, 2, 0, 0, 0),
         ChordType.DOM7 to arrayOf(0, 2, 0, 1, 0, 0), ChordType.MIN7 to arrayOf(0, 2, 0, 0, 0, 0),
         ChordType.MAJ7 to arrayOf(0, N, 1, 1, 0, N), ChordType.SUS4 to arrayOf(0, 2, 2, 2, 0, 0),
+        ChordType.HDIM to arrayOf(0, N, 0, 0, -1, N), ChordType.DIM7 to arrayOf(0, N, -1, 0, -1, N),
     )
     private val A_SHAPE = mapOf(
         ChordType.MAJ to arrayOf(N, 0, 2, 2, 2, 0), ChordType.MIN to arrayOf(N, 0, 2, 2, 1, 0),
         ChordType.DOM7 to arrayOf(N, 0, 2, 0, 2, 0), ChordType.MIN7 to arrayOf(N, 0, 2, 0, 1, 0),
         ChordType.MAJ7 to arrayOf(N, 0, 2, 1, 2, 0), ChordType.SUS2 to arrayOf(N, 0, 2, 2, 0, 0),
         ChordType.SUS4 to arrayOf(N, 0, 2, 2, 3, 0), ChordType.DIM to arrayOf(N, 0, 1, 2, 1, N),
-        ChordType.AUG to arrayOf(N, 0, -1, -2, -2, N),
+        ChordType.AUG to arrayOf(N, 0, -1, -2, -2, N), ChordType.HDIM to arrayOf(N, 0, 1, 0, 1, N),
+        ChordType.DIM7 to arrayOf(N, 0, 1, -1, 1, N),
     )
 
     private fun shapeAt(sh: Array<out Int?>, f: Int) = IntArray(6) { sh[it]?.let { o -> f + o } ?: -1 }

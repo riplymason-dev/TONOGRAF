@@ -6,12 +6,15 @@ enum class ChordType(val suffix: String, val ru: String, val intervals: IntArray
     MAJ("", "мажор", intArrayOf(0, 4, 7), 0.0),
     MIN("m", "минор", intArrayOf(0, 3, 7), 0.0),
     DOM7("7", "доминантсептаккорд", intArrayOf(0, 4, 7, 10), -0.015),
-    MAJ7("maj7", "большой мажорный септаккорд", intArrayOf(0, 4, 7, 11), -0.02),
-    MIN7("m7", "малый минорный септаккорд", intArrayOf(0, 3, 7, 10), -0.015),
+    MAJ7("maj7", "большой мажорный септаккорд", intArrayOf(0, 4, 7, 11), -0.05),
+    MIN7("m7", "малый минорный септаккорд", intArrayOf(0, 3, 7, 10), -0.02),
     SUS2("sus2", "с задержанием секунды", intArrayOf(0, 2, 7), -0.03),
-    SUS4("sus4", "с задержанием кварты", intArrayOf(0, 5, 7), -0.03),
+    SUS4("sus4", "с задержанием кварты", intArrayOf(0, 5, 7), -0.05),
     DIM("dim", "уменьшённый", intArrayOf(0, 3, 6), -0.03),
-    AUG("aug", "увеличенный", intArrayOf(0, 4, 8), -0.03);
+    AUG("aug", "увеличенный", intArrayOf(0, 4, 8), -0.04),
+    // новые типы — только в конец (в сохранённых песнях хранится порядковый номер)
+    HDIM("m7b5", "полууменьшённый", intArrayOf(0, 3, 6, 10), -0.04),
+    DIM7("dim7", "уменьшённый септаккорд", intArrayOf(0, 3, 6, 9), -0.03);
 }
 
 data class Chord(val root: Int, val type: ChordType) {
@@ -30,7 +33,7 @@ object ChordEngine {
 
     // harmonics 1..5 of a string land on pitch classes +0, +0, +7, +0, +4 with falling weight
     private val HARM = arrayOf(0 to 1.0, 0 to 0.6, 7 to 0.36, 0 to 0.22, 4 to 0.13)
-    private const val BASS_BONUS = 0.04
+    private const val BASS_BONUS = 0.10
 
     val chords: List<Chord> = (0 until 12).flatMap { r -> ChordType.values().map { Chord(r, it) } }
 
@@ -75,7 +78,7 @@ class TrackState(
  * Словарь по умолчанию — мажор, минор, септаккорд (редкие типы чаще всего и путаются).
  * Кадр подавать каждые ~100 мс.
  */
-class ChordTracker(private val gate: Double = 0.004, private val types: Set<ChordType>? = ChordEngine.SIMPLE, hopMs: Int = 100) {
+class ChordTracker(private val gate: Double = 0.004, private val types: Set<ChordType>? = LIVE_TYPES, hopMs: Int = 100) {
     // пороги во времени, а не в кадрах: работает при любом шаге
     private val need = maxOf(2, (110 + hopMs - 1) / hopMs)        // ~110 мс устойчивости
     private val needOnset = maxOf(1, (50 + hopMs - 1) / hopMs)    // ~50 мс сразу после удара по струнам
@@ -142,5 +145,8 @@ class ChordTracker(private val gate: Double = 0.004, private val types: Set<Chor
         return if (t > 0) e / t else 0.0
     }
 
-    companion object { var CONF = 0.68; var MONO_MAX = 0.85; var STABLE_MIN = 0.45 }
+    companion object {
+        /** Словарь живого режима: подобран по калибровочному набору (maj7, m7, dim, m7b5, dim7, aug, sus4). */
+        val LIVE_TYPES: Set<ChordType> = ChordEngine.SIMPLE + setOf(ChordType.MAJ7, ChordType.MIN7, ChordType.DIM, ChordType.HDIM, ChordType.DIM7, ChordType.AUG, ChordType.SUS4)
+        var CONF = 0.68; var MONO_MAX = 0.85; var STABLE_MIN = 0.45 }
 }
