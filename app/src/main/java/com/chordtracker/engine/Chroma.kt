@@ -17,6 +17,7 @@ class Frame(val rms: Double, val chroma: DoubleArray, val bass: Int,
 object Chroma {
     const val FRAME = 8192
     var MAX_DEV = 0.25
+    var MONO_TOL = 8.0
 
     private val hann = DoubleArray(FRAME) { 0.5 - 0.5 * cos(2 * PI * it / (FRAME - 1)) }
 
@@ -83,7 +84,7 @@ object Chroma {
             var e = 0.0
             for (k in sf.indices) {
                 val r = sf[k] / f0; val h = r.roundToInt()
-                if (h >= 1 && abs(1200 * ln(r / h) / ln(2.0)) < 30) e += sw[k]
+                if (h >= 1 && abs(1200 * ln(r / h) / ln(2.0)) < MONO_TOL) e += sw[k]
             }
             if (e / total > mono) mono = e / total
         }

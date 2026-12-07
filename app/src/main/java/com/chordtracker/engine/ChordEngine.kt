@@ -142,5 +142,5 @@ class ChordTracker(private val gate: Double = 0.004, private val types: Set<Chor
         return if (t > 0) e / t else 0.0
     }
 
-    companion object { var CONF = 0.68; var MONO_MAX = 0.65; var STABLE_MIN = 0.45 }
+    companion object { var CONF = 0.68; var MONO_MAX = 0.85; var STABLE_MIN = 0.45 }
 }
