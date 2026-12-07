@@ -48,8 +48,8 @@ object SongAnalyzer {
 
     private class Tpl(val chord: Chord, val v: DoubleArray, val prior: Double)
     // Словарь и штрафы подобраны по калибровочному набору: сложные типы со штрафом, чтобы не мешали простым.
-    private val types = listOf(ChordType.MAJ to 0.0, ChordType.MIN to 0.0, ChordType.DOM7 to -0.04, ChordType.MAJ7 to -0.05,
-        ChordType.MIN7 to -0.04, ChordType.DIM to -0.05, ChordType.HDIM to -0.05, ChordType.DIM7 to -0.05, ChordType.AUG to -0.06, ChordType.SUS4 to -0.06)
+    private val types = listOf(ChordType.MAJ to 0.0, ChordType.MIN to 0.0, ChordType.DOM7 to -0.04, ChordType.MAJ7 to -0.06,
+        ChordType.MIN7 to -0.08, ChordType.DIM to -0.05, ChordType.HDIM to -0.05, ChordType.DIM7 to -0.05, ChordType.AUG to -0.06, ChordType.SUS4 to -0.06)
     private val T: List<Tpl> by lazy {
         types.flatMap { (ty, pr) ->
             (0 until 12).map { r ->
