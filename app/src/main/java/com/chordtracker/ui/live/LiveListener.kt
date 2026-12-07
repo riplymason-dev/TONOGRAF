@@ -40,7 +40,7 @@ class LiveListener(private val scope: CoroutineScope) {
     fun recordedSeconds(): Double = synchronized(recLock) { recLen / 22050.0 }
 
     /** Забрать запись и начать новую. */
-    fun takeRecording(): ShortArray = synchronized(recLock) { val r = rec.copyOf(recLen); recLen = 0; _ui.value = _ui.value.copy(history = emptyList()); r }
+    fun takeRecording(): ShortArray = synchronized(recLock) { val r = rec.copyOf(recLen); recLen = 0; _ui.value = _ui.value.copy(history = emptyList(), chord = null); r }
 
     private fun append(hop: FloatArray) = synchronized(recLock) {
         var i = 0
@@ -61,19 +61,26 @@ class LiveListener(private val scope: CoroutineScope) {
         if (job != null) return
         job = scope.launch(Dispatchers.Default) {
             val minBuf = AudioRecord.getMinBufferSize(SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-            val rec = try {
-                // VOICE_RECOGNITION skips most of the phone's speech processing (AGC, noise suppression)
-                AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SR, AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_FLOAT, maxOf(minBuf, HOP * 4 * 4))
+            // сначала «сырой» микрофон без обработки (UNPROCESSED): шумодав телефона гасит тянущиеся
+            // звуки струн как «шум». Если телефон его не даёт — VOICE_RECOGNITION с минимальной обработкой.
+            fun open(src: Int): AudioRecord? = try {
+                AudioRecord(src, SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(minBuf, HOP * 4 * 4))
+                    .let { if (it.state == AudioRecord.STATE_INITIALIZED) it else { it.release(); null } }
             } catch (e: Exception) { null }
-            if (rec == null || rec.state != AudioRecord.STATE_INITIALIZED) {
+            val rec = open(MediaRecorder.AudioSource.UNPROCESSED) ?: open(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            if (rec == null) {
                 _ui.value = _ui.value.copy(listening = false, error = "Не удалось открыть микрофон")
-                rec?.release(); job = null; return@launch
+                job = null; return@launch
             }
+            // выключаем шумодав, автоусиление и эхоподавление, если телефон включил их сам
+            runCatching { android.media.audiofx.NoiseSuppressor.create(rec.audioSessionId)?.enabled = false }
+            runCatching { android.media.audiofx.AutomaticGainControl.create(rec.audioSessionId)?.enabled = false }
+            runCatching { android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)?.enabled = false }
             val tracker = ChordTracker(hopMs = HOP * 1000 / SR)
             val window = FloatArray(Chroma.FRAME)
             val hop = FloatArray(HOP)
             val t0 = System.currentTimeMillis()
+            var lastOk = t0
             _ui.value = _ui.value.copy(listening = true, error = null)
             rec.startRecording()
             try {
@@ -89,18 +96,22 @@ class LiveListener(private val scope: CoroutineScope) {
                     System.arraycopy(window, HOP, window, 0, Chroma.FRAME - HOP)
                     System.arraycopy(hop, 0, window, Chroma.FRAME - HOP, HOP)
                     val st = tracker.push(Chroma.analyzeFrame(window, SR))
+                    // 2 с без уверенного аккорда (тишина, разговор) — окно гаснет, старый аккорд не висит
+                    val now = System.currentTimeMillis()
+                    if (st.kind == TrackStateKind.OK) lastOk = now
+                    else if (tracker.current != null && now - lastOk > 2000) { tracker.reset() }
                     val prev = _ui.value
                     val hist = if (st.changed && st.current != null)
                         (prev.history + HistoryItem(st.current!!, System.currentTimeMillis() - t0)).takeLast(50)
                     else prev.history
-                    val next = prev.copy(sound = st.kind != TrackStateKind.SILENCE, chord = st.current, history = hist, error = null)
+                    val next = prev.copy(sound = st.kind != TrackStateKind.SILENCE, chord = tracker.current, history = hist, error = null)
                     if (next != prev) _ui.value = next
                 }
             } catch (e: Exception) {
                 _ui.value = _ui.value.copy(error = "Микрофон перестал отвечать")
             } finally {
                 rec.stop(); rec.release()
-                _ui.value = _ui.value.copy(listening = false)
+                _ui.value = _ui.value.copy(listening = false, sound = false, chord = null)
                 job = null
             }
         }
