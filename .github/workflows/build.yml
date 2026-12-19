@@ -21,7 +21,9 @@ jobs:
           ./gradlew --no-daemon :app:assembleRelease
           cp app/build/outputs/apk/release/*.apk chordscan.apk
           cp chordscan.apk "Tonograf-${VER}.apk"
+      # хранилище артефактов может быть переполнено — это не должно мешать выпуску
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: Tonograf-apk
           path: Tonograf-*.apk
