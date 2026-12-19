@@ -86,8 +86,8 @@ class MainActivity : ComponentActivity() {
                 AnimatedVisibility(about, enter = fadeIn(tween(250)), exit = fadeOut(tween(250))) {
                     BrandScreen(about = true) { about = false }
                 }
-                // заставка: картинка пользователя на весь экран, плавно исчезает
-                AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(1000))) {
+                // заставка: видео пользователя, под конец ролика плавно переходит в главный экран без чёрной паузы
+                AnimatedVisibility(splash, enter = EnterTransition.None, exit = fadeOut(tween(SPLASH_FADE_MS))) {
                     IntroSplash { splash = false }
                 }
             }
@@ -145,23 +145,54 @@ private fun BrandScreen(about: Boolean, logoAlpha: Float = 1f, onTap: () -> Unit
     }
 }
 
-/** Заставка: видео пользователя со звуком на чёрном фоне, затем плавный уход на главный экран. Касание пропускает. */
+/**
+ * Заставка: видео пользователя на чёрном фоне. За ~0,5 с до конца ролика начинается плавный переход
+ * на главный экран (без паузы на чёрном). Видео идёт через TextureView, чтобы оно гасло вместе с затуханием.
+ * Касание пропускает.
+ */
 @Composable
 private fun IntroSplash(onDone: () -> Unit) {
     var finished by remember { mutableStateOf(false) }
     fun done() { if (!finished) { finished = true; onDone() } }
+    val player = remember { arrayOfNulls<android.media.MediaPlayer>(1) }
     LaunchedEffect(Unit) { delay(8000); done() } // страховка, если видео не запустится
+    // начинаем переход заранее, пока на экране ещё последние кадры ролика
+    LaunchedEffect(Unit) {
+        while (!finished) {
+            val mp = player[0]
+            val left = runCatching { if (mp != null && mp.isPlaying) mp.duration - mp.currentPosition else Int.MAX_VALUE }.getOrDefault(Int.MAX_VALUE)
+            if (left <= SPLASH_LEAD_MS) done()
+            delay(40)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { player[0]?.release(); player[0] = null } }
     Box(Modifier.fillMaxSize().background(Color.Black).clickable { done() }, contentAlignment = Alignment.Center) {
         androidx.compose.ui.viewinterop.AndroidView(
             factory = { c ->
-                android.widget.VideoView(c).apply {
-                    setVideoURI(android.net.Uri.parse("android.resource://${c.packageName}/${R.raw.intro_video}"))
-                    setOnPreparedListener { start() }
-                    setOnCompletionListener { done() }
-                    setOnErrorListener { _, _, _ -> done(); true }
+                android.view.TextureView(c).apply {
+                    surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                            val mp = android.media.MediaPlayer.create(c, R.raw.intro_video)
+                            if (mp == null) { done(); return }
+                            player[0] = mp
+                            mp.setSurface(android.view.Surface(st))
+                            mp.setOnCompletionListener { done() }
+                            mp.setOnErrorListener { _, _, _ -> done(); true }
+                            mp.start()
+                        }
+                        override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+                        override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                            player[0]?.release(); player[0] = null; return true
+                        }
+                        override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+                    }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().aspectRatio(480f / 1010f),
         )
     }
 }
+
+/** За сколько миллисекунд до конца ролика начинать переход и сколько длится затухание. */
+private const val SPLASH_LEAD_MS = 450
+private const val SPLASH_FADE_MS = 450

@@ -20,11 +20,11 @@ jobs:
           echo "VER=$VER" >> "$GITHUB_ENV"
           ./gradlew --no-daemon :app:assembleRelease
           cp app/build/outputs/apk/release/*.apk chordscan.apk
-          cp chordscan.apk "chordscan-${VER}.apk"
+          cp chordscan.apk "Tonograf-${VER}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: chordscan-apk
-          path: chordscan-*.apk
+          name: Tonograf-apk
+          path: Tonograf-*.apk
       # Каждая сборка из main публикуется в релиз «latest»: постоянная прямая ссылка на APK
       - name: Опубликовать релиз
         if: github.ref == 'refs/heads/main'
@@ -32,7 +32,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --cleanup-tag --yes || true
-          gh release create latest chordscan.apk "chordscan-${VER}.apk" \
+          gh release create latest chordscan.apk "Tonograf-${VER}.apk" \
             --title "ТОНОГРАФ ${VER}" \
             --notes "Свежая сборка из main, коммит ${GITHUB_SHA::7}. Версия ${VER}. Скачайте chordscan.apk и откройте на телефоне." \
             --target "$GITHUB_SHA" --latest
